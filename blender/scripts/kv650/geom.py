@@ -261,7 +261,7 @@ def box(name, size, center=(0.0, 0.0, 0.0)):
     return _link(bpy.data.objects.new(name, mesh))
 
 
-def tube(name, points, radius, segments=16, smooth=True, caps=True, resolution=12):
+def tube(name, points, radius, segments=16, smooth=True, caps=True, resolution=12, cyclic=False):
     """Round tube swept along a path of 3D points.
 
     smooth=True runs a smooth curve through the points (for bent pipes);
@@ -285,6 +285,7 @@ def tube(name, points, radius, segments=16, smooth=True, caps=True, resolution=1
         spline.points.add(len(points) - 1)
         for pt, p in zip(spline.points, points):
             pt.co = (*p, 1.0)
+    spline.use_cyclic_u = cyclic
     path_obj = _link(bpy.data.objects.new(f"{name}_path", curve))
     mesh = evaluated_mesh(path_obj, name)
     bpy.data.objects.remove(path_obj)

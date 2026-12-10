@@ -22,6 +22,7 @@ BUILD_ORDER = [
     "engine",              # SYS-D engine exterior and exhaust
     "drivetrain",          # SYS-D sprockets and chain
     "cooling_intake",      # SYS-D radiator, fan, hoses, airbox, throttle bodies
+    "internals",           # SYS-D crank, pistons, valvetrain, clutch, gearbox (cutaway)
     "bodywork",            # SYS-E bodywork and lighting
     "controls",            # SYS-F controls, footrests, instruments
 ]

@@ -7,7 +7,7 @@ The model is checked against photos of the real bike.
 ## What's here
 
 - [`dimensions.json`](dimensions.json): official 2026 Versys 650 specs (model code KLE650HTFNW) from Kawasaki's spec sheet. Use these to scale the model: wheelbase 1,415 mm, length 2,165 mm, 25° rake, 108 mm trail, 300 mm and 250 mm discs, and the tyre sizes.
-- [`sources.json`](sources.json): every reference photo with what it shows, its source URL and its licence. This lets anyone rebuild the photo set. It holds 20 images from Kawasaki's official product page and 30 official parts diagrams (chassis: frame, frame fittings, swingarm, footrests, front fork, rear shock, handlebar; engine: crankcase, cylinder head, head cover, cylinder, engine covers, oil pan, mufflers; cooling and intake: radiator, water pipes, air cleaner, fuel injection; bodywork and lighting: upper, centre and lower cowlings, fuel tank, seat, seat cover, side covers, front and rear fenders, headlights, taillight, turn signals) from Kawasaki's owner centre, all copyrighted and for reference only, plus 3 from Wikimedia Commons (CC BY-SA 4.0).
+- [`sources.json`](sources.json): every reference photo with what it shows, its source URL and its licence. This lets anyone rebuild the photo set. It holds 20 images from Kawasaki's official product page and 36 official parts diagrams (chassis: frame, frame fittings, swingarm, footrests, front fork, rear shock, handlebar; engine: crankcase, cylinder head, head cover, cylinder, engine covers, oil pan, mufflers; cooling and intake: radiator, water pipes, air cleaner, fuel injection; internals: crankshaft, camshafts, valves, clutch, transmission, balancer; bodywork and lighting: upper, centre and lower cowlings, fuel tank, seat, seat cover, side covers, front and rear fenders, headlights, taillight, turn signals) from Kawasaki's owner centre, all copyrighted and for reference only, plus 3 from Wikimedia Commons (CC BY-SA 4.0).
 
 ### Coverage
 
@@ -23,7 +23,7 @@ The model is checked against photos of the real bike.
 | Frame and swingarm structure | Kawasaki parts diagrams F2120 (frame) and F2141 (swingarm) |
 | Fork, yokes and rear shock | Kawasaki parts diagrams F2340 (front fork), F2151 (rear shock) and F2310 (handlebar) |
 | Engine exterior and exhaust | Right side in the photos; left side and hidden parts from diagrams E1411, E1111, E1112, E1120, E1431, E1434 and E1140 |
-| **Engine internals** | **Missing.** Needs the internal parts diagrams (crankshaft, camshafts, clutch, transmission) or the service manual. |
+| Engine internals | Kawasaki parts diagrams E1321, E1230, E1210, E1350, E1361 and E1323 |
 
 ## Camera matches
 

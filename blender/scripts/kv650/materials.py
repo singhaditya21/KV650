@@ -141,6 +141,8 @@ _LIBRARY = {
     "muffler_cap": dict(color=srgb("#3a3b3d"), metallic=0.9, roughness=0.4),
     "chain_steel": dict(color=srgb("#5a5b5d"), metallic=1.0, roughness=0.45),
     "radiator_core": dict(color=srgb("#2a2b2d"), metallic=0.8, roughness=0.5),
+    "forged_steel": dict(color=srgb("#8e9194"), metallic=1.0, roughness=0.32),
+    "friction_plate": dict(color=srgb("#3b3029"), roughness=0.9),
     "seat_vinyl": dict(color=srgb("#1d1e20"), roughness=0.70, specular=0.35),
     "tft_screen": dict(color=srgb("#05070a"), roughness=0.08, emission=srgb("#2a5a8a"),
                        emission_strength=1.2, coat=1.0, coat_roughness=0.02),

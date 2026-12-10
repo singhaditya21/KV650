@@ -74,7 +74,10 @@ CYLINDER_TILT_DEG = 25.0         # forward inclination (estimate, fits the exhau
 # Drive: 15T front and 46T rear sprockets (spec), 520 chain (15.875 mm pitch).
 FRONT_SPROCKET_T, REAR_SPROCKET_T = (int(t) for t in DATA["drivetrain"]["final_reduction"]["teeth"].split("/")[::-1])
 CHAIN_PITCH = 0.015875
-OUTPUT_SHAFT = (0.088, 0.428)    # estimate: behind and below the clutch, ahead of the pivot
+# Output shaft (estimate), solved for packaging: the 39T first-gear wheel stays
+# inside the crankcase ahead of the swingarm pivot, and the chain's top run
+# clears the pivot tube.
+OUTPUT_SHAFT = (0.072, 0.440)
 CHAIN_X = 0.083                  # chain line: clears the tyre, left arm and crankcase
 
 FRONT_TRAVEL = DATA["chassis"]["front_wheel_travel_mm"] / 1000.0

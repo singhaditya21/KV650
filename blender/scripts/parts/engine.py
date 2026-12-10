@@ -30,6 +30,8 @@ CYL_FWD = Vector((0.0, -math.cos(TILT), -math.sin(TILT)))     # forwards, square
 PITCH = 0.093                     # cylinder centre spacing (estimate for an 83 mm bore)
 BLOCK_BASE, DECK, HEAD_TOP, COVER_TOP = 0.090, 0.165, 0.270, 0.310   # along the axis from the crank
 CASE_RIGHT, CASE_LEFT = -0.115, 0.115
+# Head depth front to back: deep enough to house the cam sprockets (see parts/internals.py).
+HEAD_DEPTH = 0.156
 
 
 def build():
@@ -134,7 +136,7 @@ def _cylinder_block():
 def _cylinder_head():
     """DOHC head with cosmetic fins, exhaust ports at the front and mounts for the frame."""
     height = HEAD_TOP - DECK
-    w, h = 2 * PITCH + 0.060, 0.135
+    w, h = 2 * PITCH + 0.060, HEAD_DEPTH
     head = geom.slab("cylinder_head", _rounded_rect(w, h, 0.016), height / 2, height)
     pieces = [geom.material(head, _black())]
     # Fins on the head sides, as seen in the side photo.
@@ -161,7 +163,7 @@ def _cylinder_head():
 
 def _head_cover():
     height = COVER_TOP - HEAD_TOP
-    w, h = 2 * PITCH + 0.040, 0.120
+    w, h = 2 * PITCH + 0.040, HEAD_DEPTH - 0.015
     cover = geom.slab("head_cover", _rounded_rect(w, h, 0.03), height / 2, height)
     geom.bevel(cover, 0.012, segments=4, angle_deg=40)
     geom.apply_modifiers(cover)
@@ -278,7 +280,7 @@ def _headers():
     port_d = DECK + (HEAD_TOP - DECK) * 0.40
     pieces = []
     for k, s in enumerate((-1, 1)):
-        port = _yz(port_d, 0.135 / 2 + 0.016)
+        port = _yz(port_d, HEAD_DEPTH / 2 + 0.016)
         x0 = s * PITCH / 2
         path = [(x0, port.y, port.z),
                 (x0 * 1.05, port.y - 0.040, port.z - 0.030),
