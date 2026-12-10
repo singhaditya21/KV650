@@ -19,13 +19,13 @@ import math
 from mathutils import Vector
 
 from kv650 import geom, materials, parts, refs
-from kv650.surface import mirror_x, panel, pod, px_y, px_z
+from kv650.surface import mirror_x, panel, pod, pod_poly, px_y, px_z, template_half_width
 
 SYSTEM = "SYS-E"
 
 
 def grey():
-    return materials.paint("versys_grey", "#5d5f62", flake=0.45, roughness=0.32)
+    return materials.paint("versys_grey", "#3c3e41", flake=0.15, roughness=0.30)
 
 
 def gloss_black():
@@ -85,52 +85,95 @@ SIDE_PANEL_PX = [(700, 345), (790, 335), (900, 328), (980, 338), (1005, 395), (1
                  (705, 455), (690, 420)]
 
 
+# Crease line between the upper tank cover and the lower wing, traced from
+# (700, 455) to (1050, 430) px in the side photo.
+_CREASE_A, _CREASE_B = (px_y(700), px_z(455)), (px_y(1050), px_z(430))
+
+
+def CREASE_Z(y):
+    (ya, za), (yb, zb) = _CREASE_A, _CREASE_B
+    return za + (zb - za) * (y - ya) / (yb - ya)
+
+
 def _side_panel_x(y, z):
     """Distance from the centreline: hugs the tank at the back, widens over the radiator."""
     ramp = min(1.0, max(0.0, (0.12 - y) / 0.20))
     base = 0.140 + 0.062 * (3 * ramp ** 2 - 2 * ramp ** 3)
     wrap = max(0.0, z - 0.985) * 1.1            # tucks in towards the tank top
-    tuck = max(0.0, 0.55 - z) * 0.30            # and under at the lowest tip
+    tuck = max(0.0, 0.55 - z) * 0.55            # and under at the lowest tip
+    # The lower wing wraps in around the front of the radiator (three-quarter photos).
+    front = max(0.0, -0.28 - y) * 0.75 * min(1.0, max(0.0, (0.90 - z) / 0.25))
     belly = 0.012 * math.sin(math.pi * min(1.0, max(0.0, (z - 0.40) / 0.65)))
-    return base - wrap - tuck + belly
+    # Character crease: below the traced diagonal the lower wing steps out 10 mm.
+    t = (CREASE_Z(y) - z) / 0.006
+    step = 0.010 * (0.0 if t <= 0 else 1.0 if t >= 1 else 3 * t * t - 2 * t * t * t)
+    return base - wrap - tuck - front + belly + step
+
+
+# Black accent band above the crease and the black vent insert in the lower wing
+# (both traced in the side photo).
+ACCENT_PX = [(700, 440), (860, 418), (1000, 402), (1045, 425), (1000, 422), (860, 436), (705, 456)]
+VENT_PX = [(865, 478), (985, 468), (980, 520), (950, 560), (905, 556), (880, 520)]
 
 
 def _side_panels():
-    right = panel("side_panel_right", SIDE_PANEL_PX, _side_panel_x, thickness=0.004, side=-1)
+    pieces_r = [panel("side_panel_right", SIDE_PANEL_PX, _side_panel_x, thickness=0.004,
+                      resolution=0.008, side=-1)]
+    geom.material(pieces_r[0], grey())
+    # Sits clear of the 10 mm crease step so it never sinks into the panel.
+    accent = panel("side_accent_right", ACCENT_PX, lambda y, z: _side_panel_x(y, z) + 0.013,
+                   thickness=0.003, resolution=0.006, side=-1)
+    vent = panel("side_vent_right", VENT_PX, lambda y, z: _side_panel_x(y, z) + 0.002,
+                 thickness=0.003, resolution=0.008, side=-1)
+    pieces_r += [geom.material(accent, gloss_black()),
+                 geom.material(vent, materials.get("plastic_black_textured"))]
+    right = geom.join(pieces_r, "side_panel_right")
     left = mirror_x(right, "side_panel_left")
     for obj, s, idx in ((right, -1, 2), (left, 1, 3)):
-        geom.smooth(obj, 50)
+        geom.smooth(obj, 35)
         name = "right" if s < 0 else "left"
         parts.register(obj, SYSTEM, idx, f"side_panel_{name}", f"Side panel (tank and radiator cover), {name}",
-                       grey(), pivot=(s * 0.19, -0.15, 0.75), explode_dir=(s, 0, 0.2), explode_dist=0.30,
+                       pivot=(s * 0.19, -0.15, 0.75), explode_dir=(s, 0, 0.2), explode_dist=0.30,
                        assumed="Panel curvature across the bike; the left mirrors the right")
 
 
 # ---------------------------------------------------------------- front
 
-# Nose half-widths at its first three stations (estimates), shared with the headlights.
-NOSE_HW = [(px_y(975), 0.195), (px_y(1040), 0.188), (px_y(1100), 0.165)]
+# Nose stations (Y, top Z, bottom Z, half-width): heights traced from the side
+# photo, widths estimated.
+NOSE_STATIONS = [(px_y(975), px_z(338), px_z(445), 0.195),
+                 (px_y(1040), px_z(332), px_z(447), 0.188),
+                 (px_y(1100), px_z(330), px_z(460), 0.165),
+                 (px_y(1140), px_z(345), px_z(466), 0.128),
+                 (px_y(1170), px_z(365), px_z(442), 0.078),
+                 (px_y(1192), px_z(392), px_z(415), 0.028)]
+
+# Creased cross-section (u across, v up): flat flanks for the headlights, a
+# sharp shoulder crease and a raised centre ridge on top, like the real
+# fairing in the three-quarter studio photos.
+NOSE_TEMPLATE = [(0.50, 0.00), (0.86, 0.10), (1.00, 0.42), (0.95, 0.70), (0.62, 0.93),
+                 (0.00, 1.00), (-0.62, 0.93), (-0.95, 0.70), (-1.00, 0.42), (-0.86, 0.10),
+                 (-0.50, 0.00), (0.00, -0.01)]
 
 
-def _nose_width(y):
-    pts = sorted(NOSE_HW)
-    if y <= pts[0][0]:
-        return pts[0][1]
-    for (y0, w0), (y1, w1) in zip(pts, pts[1:]):
-        if y <= y1:
-            return w0 + (w1 - w0) * (y - y0) / (y1 - y0)
-    return pts[-1][1]
+def _nose_x(y, z):
+    """Nose surface distance from the centreline at (y, z), for parts set into it."""
+    st = sorted(NOSE_STATIONS)
+    for (y0, t0, b0, w0), (y1, t1, b1, w1) in zip(st, st[1:]):
+        if y0 <= y <= y1:
+            f = (y - y0) / (y1 - y0)
+            break
+    else:
+        (y0, t0, b0, w0), (y1, t1, b1, w1), f = st[-2], st[-1], 1.0 if y > st[-1][0] else 0.0
+    zt, zb, hw = t0 + (t1 - t0) * f, b0 + (b1 - b0) * f, w0 + (w1 - w0) * f
+    v = min(1.0, max(0.0, (z - zb) / max(zt - zb, 1e-6)))
+    return hw * template_half_width(NOSE_TEMPLATE, v)
 
 
 def _front_cowling():
-    """Upper cowling (nose): traced side profile, headlights recessed on its flanks."""
-    stations = [(px_y(975), px_z(338), px_z(445), NOSE_HW[0][1]),
-                (px_y(1040), px_z(332), px_z(447), NOSE_HW[1][1]),
-                (px_y(1100), px_z(330), px_z(460), NOSE_HW[2][1]),
-                (px_y(1140), px_z(345), px_z(466), 0.130),
-                (px_y(1170), px_z(365), px_z(442), 0.080),
-                (px_y(1192), px_z(392), px_z(415), 0.030)]
-    nose = _finish(pod("front_cowling", stations, e_top=4.2, e_bottom=3.6))
+    """Upper cowling (nose): traced side profile, creased sections, headlights on its flanks."""
+    nose = pod_poly("front_cowling", NOSE_STATIONS, NOSE_TEMPLATE, samples=6)
+    geom.smooth(nose, 28)
     geom.material(nose, grey())
     # Black chin (the beak under the nose).
     chin_st = [(px_y(1060), px_z(430), px_z(470), 0.150), (px_y(1120), px_z(440), px_z(472), 0.110),
@@ -180,10 +223,10 @@ def _headlights():
     """Twin LED headlights: lens on each flank of the nose, traced at about Y -0.44 to -0.60."""
     lens_px = [(1000, 345), (1060, 350), (1090, 376), (1086, 405), (1040, 410), (1002, 400)]
     # Lens sits just proud of the nose surface; the LED strip just inside the lens.
-    lens = panel("headlight_lens_right", lens_px, lambda y, z: _nose_width(y) + 0.006,
+    lens = panel("headlight_lens_right", lens_px, lambda y, z: _nose_x(y, z) + 0.006,
                  thickness=0.005, resolution=0.008, side=-1)
     led = panel("headlight_led_right", [(1010, 360), (1070, 362), (1075, 385), (1015, 390)],
-                lambda y, z: _nose_width(y) + 0.0025, thickness=0.002, resolution=0.008, side=-1)
+                lambda y, z: _nose_x(y, z) + 0.0025, thickness=0.002, resolution=0.008, side=-1)
     geom.material(lens, materials.get("lens_clear"))
     geom.material(led, materials.led("headlight", "#eef4ff", 25.0))
     right = geom.join([lens, led], "headlights_right")

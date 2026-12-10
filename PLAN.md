@@ -2,7 +2,7 @@
 
 How the photorealistic Versys 650 visualizer will be built. [README.md](README.md) describes what the app will do; this file covers how to get there.
 
-> **Status: phase 2 in progress.** The pipeline (phase 1) and most references (phase 0) are done; left-side, rear and internal references are still missing. Modelled so far, matched to the studio side photo: wheels and brakes (SYS-C, 12 parts), frame and swingarm (SYS-A, 5 parts), and suspension and steering (SYS-B, 9 parts), all first pass. That completes the rolling chassis. Engine exterior, exhaust and final drive (SYS-D, 12 parts), cooling and intake (6 more SYS-D parts), a first pass of bodywork and lighting (SYS-E, 14 parts), and controls (SYS-F, 14 parts) are done too: 72 parts, the whole bike. Next: a refinement pass on the bodywork (nose and side panels), then the engine internals for the cutaway, then materials and textures (phase 3).
+> **Status: phase 2 in progress.** The pipeline (phase 1) and most references (phase 0) are done; left-side, rear and internal references are still missing. Modelled so far, matched to the studio side photo: wheels and brakes (SYS-C, 12 parts), frame and swingarm (SYS-A, 5 parts), and suspension and steering (SYS-B, 9 parts), all first pass. That completes the rolling chassis. Engine exterior, exhaust and final drive (SYS-D, 12 parts), cooling and intake (6 more SYS-D parts), a first pass of bodywork and lighting (SYS-E, 14 parts), and controls (SYS-F, 14 parts) are done too: 72 parts, the whole bike. The bodywork has had one refinement pass. Next: the engine internals for the cutaway, then materials and textures (phase 3).
 
 ### Refinements noted for controls
 
@@ -11,12 +11,14 @@ How the photorealistic Versys 650 visualizer will be built. [README.md](README.m
 - Rider footrest brackets and the pedals follow the footrest diagram loosely; the left side (gear lever, side stand) has no photo yet.
 - Battery, wiring, horn and ECU are not modelled (hidden).
 
-### Refinements noted for bodywork (first pass)
+### Refinements noted for bodywork
 
-- The nose is rounder than the real, sharply creased fairing; rebuild it from more sections or as creased panels.
-- Side panels are single curved sheets; the real ones have creases, black inner panels and accent strips.
+Done in the refinement pass: the nose is lofted through a creased section (flat flanks, shoulder crease, centre ridge); the side panels have the traced character crease, a black accent band and a black vent insert, and the lower wing wraps in around the radiator; the grey paint is darker and less metallic.
+
+Still open:
+- The windscreen is wider and flatter than the real one.
 - All widths are estimates; a straight-on front or top photo would pin them down.
-- The grey paint reads too silvery in Cycles; match it in the materials pass.
+- The tank's black and grey paint split, and the tail's silver accents, are not modelled.
 - No decals or badges (intentionally; see the branding decision in phase 0).
 
 ### Refinements noted for cooling and intake

@@ -67,6 +67,33 @@ def pod(name, stations, around=40, e_top=2.6, e_bottom=3.5, samples=4):
     return geom.loft(name, sections)
 
 
+def pod_poly(name, stations, template, samples=4):
+    """Loft along Y through a creased polygonal section scaled per station.
+
+    template: closed section outline as (u, v) with u in [-1, 1] across the
+    body and v in [0, 1] from bottom to top. Sharp corners in the template
+    become creases running along the body (no subdivision is applied).
+    """
+    keys = [Vector(s) for s in stations]
+    dense = [Vector(p) for p in geom.catmull_rom(keys, samples=samples)]
+    sections = []
+    for y, zt, zb, hw in dense:
+        hw, h = max(hw, 1e-4), max(zt - zb, 1e-4)
+        sections.append([(u * hw, y, zb + v * h) for u, v in template])
+    return geom.loft(name, sections)
+
+
+def template_half_width(template, v):
+    """Half-width (in u) of a section template at height fraction v (right half)."""
+    right = sorted((tv, tu) for tu, tv in template if tu >= 0)
+    if v <= right[0][0]:
+        return right[0][1]
+    for (v0, u0), (v1, u1) in zip(right, right[1:]):
+        if v <= v1:
+            return u0 + (u1 - u0) * (v - v0) / max(v1 - v0, 1e-9)
+    return right[-1][1]
+
+
 def panel(name, outline_px, x_of, thickness=0.004, resolution=0.012, side=-1):
     """Curved panel cut to an outline traced in the studio side photo.
 
