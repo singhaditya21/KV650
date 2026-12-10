@@ -169,6 +169,11 @@ def _frame():
                             0.020, segments=20, smooth=False))
     pieces.append(geom.tube("cross_head", [(-0.075, -0.30, 0.800), (0.075, -0.30, 0.800)],
                             0.014, segments=16, smooth=False))
+    # Clevis tabs under the upper cross tube for the rear shock's upper eye.
+    upper = Vector(refs.SHOCK_UPPER)
+    for k, dx in enumerate((-0.016, 0.016)):
+        pieces.append(geom.box(f"shock_upper_tab_{k}", (0.005, 0.045, 0.040),
+                               center=tuple(upper + Vector((dx, -0.010, 0.006)))))
     for y, z, half in ((0.62, 0.775, 0.090), (0.98, 0.843, 0.072)):
         pieces.append(geom.tube(f"cross_rear_{y}", [(-half, y, z), (half, y, z)],
                                 SMALL_PIPE_R, segments=14, smooth=False))
@@ -215,12 +220,12 @@ def _swingarm():
     # Cross member just behind the pivot, ahead of the tyre.
     cross = geom.box("swingarm_cross", (2 * ARM_X, 0.060, 0.070), center=(0, 0.235, 0.455))
     pieces.append(cross)
-    # Tabs for the offset laydown shock's lower mount, on top of the right arm
-    # (position is an estimate until the shock is modelled).
-    shock_mount = Vector((-ARM_X, 0.330, 0.545))
-    for k, dx in enumerate((-0.014, 0.014)):
-        pieces.append(geom.box(f"shock_tab_{k}", (0.005, 0.040, 0.045),
-                               center=tuple(shock_mount + Vector((dx, 0, 0)))))
+    # Clevis tabs for the offset laydown shock's lower eye, on top of the right arm
+    # (eye position traced in the side photo).
+    shock_mount = Vector(refs.SHOCK_LOWER)
+    for k, dx in enumerate((-0.016, 0.016)):
+        pieces.append(geom.box(f"shock_tab_{k}", (0.005, 0.040, 0.050),
+                               center=tuple(shock_mount + Vector((dx, 0, -0.012)))))
     for p in pieces:
         geom.bevel(p, 0.004, segments=2, angle_deg=35)
         geom.apply_modifiers(p)
@@ -233,7 +238,7 @@ def _swingarm():
         explode_dir=(0, 1, -0.35), explode_dist=0.25,
         spec="Steel box section",
         length_mm=round(length * 1000),
-        assumed="Left arm copies the right arm's profile; cross member and shock mount",
+        assumed="Left arm copies the right arm's profile; cross member",
         shock_lower_mount=",".join(f"{v:.4f}" for v in shock_mount),
     )
 

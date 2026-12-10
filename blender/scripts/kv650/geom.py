@@ -142,6 +142,53 @@ def prism(name, outline, x_centre, thickness):
     return mesh_object(name, verts, faces)
 
 
+def slab(name, outline, z_centre, thickness):
+    """Flat plate: a 2D outline in the XY plane (list of (x, y)) extruded along Z."""
+    n = len(outline)
+    z0, z1 = z_centre - thickness / 2, z_centre + thickness / 2
+    verts = [(x, y, z0) for x, y in outline] + [(x, y, z1) for x, y in outline]
+    faces = [tuple(range(n - 1, -1, -1)), tuple(range(n, 2 * n))]
+    for i in range(n):
+        j = (i + 1) % n
+        faces.append((i, j, n + j, n + i))
+    return mesh_object(name, verts, faces)
+
+
+def convex_hull(points):
+    """Convex hull of 2D points, counter-clockwise (Andrew's monotone chain)."""
+    pts = sorted(set((round(x, 7), round(y, 7)) for x, y in points))
+
+    def cross(o, a, b):
+        return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+
+    lower, upper = [], []
+    for p in pts:
+        while len(lower) >= 2 and cross(lower[-2], lower[-1], p) <= 0:
+            lower.pop()
+        lower.append(p)
+    for p in reversed(pts):
+        while len(upper) >= 2 and cross(upper[-2], upper[-1], p) <= 0:
+            upper.pop()
+        upper.append(p)
+    return lower[:-1] + upper[:-1]
+
+
+def circle_points(cx, cy, r, n=24):
+    return [(cx + r * math.cos(2 * math.pi * i / n), cy + r * math.sin(2 * math.pi * i / n))
+            for i in range(n)]
+
+
+def cylinder_between(name, a, b, radius, segments=24):
+    """Closed cylinder from point a to point b."""
+    a, b = Vector(a), Vector(b)
+    obj = revolve(name, [(0.0, 0.0), (radius, 0.0), (radius, (b - a).length), (0.0, (b - a).length)],
+                  segments, axis="Z")
+    rot = Vector((0, 0, 1)).rotation_difference((b - a).normalized()).to_matrix().to_4x4()
+    obj.data.transform(Matrix.Translation(a) @ rot)
+    obj.data.update()
+    return obj
+
+
 def cylinder(name, radius, length, segments=32, axis="X", center=(0.0, 0.0, 0.0)):
     """Closed cylinder along an axis, centred on ``center``."""
     obj = revolve(name, [(0.0, -length / 2), (radius, -length / 2),

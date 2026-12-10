@@ -61,6 +61,23 @@ def steering_point(z):
     return (0.0, STEERING_GROUND[1] + STEERING_DIR[1] * t, z)
 
 
+FRONT_TRAVEL = DATA["chassis"]["front_wheel_travel_mm"] / 1000.0
+REAR_TRAVEL = DATA["chassis"]["rear_wheel_travel_mm"] / 1000.0
+STEERING_LOCK_DEG = DATA["chassis"]["steering_angle_deg"]["left"]
+
+
+def fork_offset():
+    """Perpendicular distance from the steering axis to the fork axis (through the axle)."""
+    import math
+    rake = math.radians(RAKE_DEG)
+    return FRONT_TYRE[3] * math.sin(rake) - TRAIL * math.cos(rake)
+
+
+# Rear shock eyes, traced in the studio side photo: lower eye on top of the
+# swingarm's right arm, upper eye under the frame's upper cross member.
+SHOCK_LOWER = (-0.110, 0.398, 0.548)
+SHOCK_UPPER = (-0.090, 0.118, 0.690)
+
 # Swingarm pivot: centre of the round pivot cover in the studio side photo,
 # (667, 653) px, converted with the camera match in references/views.json.
 SWINGARM_PIVOT = (0.0, 0.1654, 0.4418)

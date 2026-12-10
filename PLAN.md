@@ -2,13 +2,19 @@
 
 How the photorealistic Versys 650 visualizer will be built. [README.md](README.md) describes what the app will do; this file covers how to get there.
 
-> **Status: phase 2 in progress.** The pipeline (phase 1) and most references (phase 0) are done; left-side, rear and internal references are still missing. Modelled so far, matched to the studio side photo: wheels and brakes (SYS-C, 12 parts) and frame and swingarm (SYS-A, 5 parts), all first pass. Next: front and rear suspension (SYS-B).
+> **Status: phase 2 in progress.** The pipeline (phase 1) and most references (phase 0) are done; left-side, rear and internal references are still missing. Modelled so far, matched to the studio side photo: wheels and brakes (SYS-C, 12 parts), frame and swingarm (SYS-A, 5 parts), and suspension and steering (SYS-B, 9 parts), all first pass. That completes the rolling chassis. Next: engine exterior (SYS-D).
+
+### Refinements noted for the suspension
+
+- The fork follows the official 25° rake; the photo suggests a slightly steeper visible leg, probably because only part of the upper tube shows.
+- Yoke plan shapes, their heights on the steering axis, and the fork top height are estimates (hidden by bodywork).
+- Fork leg spacing (205 mm between centres) and the outer tube diameter are assumed.
+- Shock spring coil count and wire size are estimates.
 
 ### Refinements noted for the frame and swingarm
 
 - Pipes hidden by bodywork (main pipe path, head pipe height, cross members) are estimates from the parts diagram's layout, not measurements.
 - The swingarm arms are flat-sided extrusions of the traced right-arm profile; the left arm copies the right because there's no left-side photo yet.
-- The rear shock's lower mount on the swingarm is a placeholder until the shock is modelled.
 - Rider and passenger footrest brackets are not modelled yet (parts diagram F2160 is in the references).
 
 ### Refinements noted for wheels and brakes

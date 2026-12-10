@@ -18,4 +18,5 @@ engine internals last. Add each module here as it is written, for example:
 BUILD_ORDER = [
     "wheels_brakes",       # SYS-C
     "frame_swingarm",      # SYS-A
+    "suspension",          # SYS-B
 ]
