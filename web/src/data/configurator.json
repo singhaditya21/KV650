@@ -1,10 +1,10 @@
 {
   "notes": [
-    "Base price: ex-showroom India, INR 8,63,000 for the 2026 and 2027 Versys 650 (Autocar India). Kerb mass: 218 kg (Kawasaki spec sheet).",
+    "Base price: ex-showroom India, INR 8,63,000 for the 2026 and 2027 Versys 650 (Autocar India). Kerb mass: 220 kg (Kawasaki India spec page; 219 kg in the UK/EU/US, 218 kg for the Australian learner version).",
     "Colourway names come from Kawasaki's UK and Indian ranges; which ones India gets varies by model year. Hex values are by eye, not official.",
     "Accessory kinds and capacities follow Kawasaki's genuine range (Kawasaki India lists 28 L panniers, a 47 L top case and an LED fog lamp kit). Kawasaki India does not publish accessory prices, so every price and mass here is an estimate."
   ],
-  "base": { "price_inr": 863000, "kerb_mass_kg": 218.0 },
+  "base": { "price_inr": 863000, "kerb_mass_kg": 220.0 },
   "colourways": [
     {
       "id": "graphenesteel",

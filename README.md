@@ -45,7 +45,7 @@ The v1 blockout looks far from realistic. These are the five gaps to close:
 - **View modes**: 360° part isolation, system and full exploded views with dashed leader lines, internal X-ray, ghost chassis, and CAD wireframe.
 - **649 cc engine cutaway**: animated 180°-phase pistons, connecting rods, crankshaft, DOHC camshafts, 8 valves, throttle butterflies and wet multi-plate clutch.
 - **Dyno and telemetry**: a 6-speed gearbox driving the 15T/46T sprockets, 520 O-ring chain and rear wheel. It also drives the radiator fan (on at 95 °C and above), a live 4.3-inch TFT instrument cluster, suspension compression (150 mm front, 145 mm rear travel) and ±35° steering along a 25° rake axis.
-- **India pricing**: live kerb mass from a 218.0 kg base and ex-showroom price from an INR 8,63,000 base.
+- **India pricing**: live kerb mass from a 220 kg base (Kawasaki India's figure) and ex-showroom price from an INR 8,63,000 base.
 - **`.glb` / `.gltf` loader**: drag and drop real high-poly meshes onto the studio stage to inspect them.
 
 ## Tech stack
@@ -77,3 +77,4 @@ The repo already includes a built model (`web/public/models/kv650.glb`), so `npm
 - `web/`: the Vite + Three.js viewer
 - `tools/`: validation for the exported `.glb`
 - [PLAN.md](PLAN.md): the build plan
+- [references/SPECS.md](references/SPECS.md): the consolidated, sourced specifications

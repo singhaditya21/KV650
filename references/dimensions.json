@@ -3,7 +3,8 @@
     "document": "2026 Versys 650 spec sheet (official Kawasaki)",
     "url": "https://www.kawasaki.com.au/en-au/products/ProductSpecSheetPDF/2026-versys-650",
     "model_code": "KLE650HTFNW",
-    "retrieved": "2026-12-10"
+    "retrieved": "2026-12-10",
+    "note": "Australian sheet = learner-approved (LAMS) version. Full-power figures, mass and the rest are consolidated in references/SPECS.md."
   },
   "dimensions_mm": {
     "overall_length": 2165,
@@ -15,18 +16,24 @@
     "seat_height": 845
   },
   "chassis": {
-    "frame": "Diamond, high-tensile steel",
+    "frame": "Double-pipe diamond, high-tensile steel",
     "rake_deg": 25.0,
     "trail_mm": 108,
-    "steering_angle_deg": { "left": 35, "right": 35 },
-    "front_suspension": "41 mm inverted fork, adjustable rebound damping (right) and spring preload (left)",
-    "rear_suspension": "Offset laydown single shock, remote spring preload adjuster",
+    "steering_angle_deg": {
+      "left": 35,
+      "right": 35
+    },
+    "front_suspension": "41 mm inverted Showa separate-function fork: spring and preload adjuster in the left leg, damping and rebound adjuster in the right",
+    "rear_suspension": "Offset laydown single shock, direct mount (no linkage), remote spring preload adjuster",
     "front_wheel_travel_mm": 150,
     "rear_wheel_travel_mm": 145,
     "front_tyre": "120/70ZR17M/C (58W)",
     "rear_tyre": "160/60ZR17M/C (69W)",
-    "front_brakes": "Dual semi-floating 300 mm petal discs, dual-piston calipers",
-    "rear_brake": "250 mm petal disc, single-piston caliper"
+    "front_brakes": "Dual semi-floating 300 mm petal discs, Nissin dual-piston calipers",
+    "rear_brake": "250 mm petal disc, Nissin single-piston caliper",
+    "abs": "Bosch 9.1MB",
+    "tyre_model": "Dunlop Sportmax D222",
+    "windscreen": "Four positions, 80 mm range at 27 mm steps"
   },
   "engine": {
     "type": "4-stroke parallel twin, liquid-cooled",
@@ -35,30 +42,72 @@
     "stroke_mm": 60.0,
     "compression_ratio": "10.8:1",
     "valves": "DOHC, 8 valves",
-    "fuel_system": "Fuel injection, 38 mm x 2, dual throttle valves",
+    "fuel_system": "Fuel injection, 2 x 38 mm Keihin throttle bodies with sub-throttle valves (dual throttle valves)",
     "lubrication": "Forced lubrication, semi-dry sump",
-    "max_power": "41.3 kW (56 PS) at 8,000 rpm",
-    "max_torque": "56.0 Nm at 5,500 rpm"
+    "max_power": "49.0 kW (67 PS) at 8,500 rpm (UK, EU, India); AU LAMS version 41.3 kW (56 PS) at 8,000 rpm",
+    "max_torque": "61.0 Nm at 7,000 rpm (UK, EU, India); AU LAMS version 56.0 Nm at 5,500 rpm",
+    "cam_sprocket_teeth": 34
   },
   "drivetrain": {
     "clutch": "Wet multi-disc, manual",
     "transmission": "6-speed, return",
-    "primary_reduction": { "ratio": 2.095, "teeth": "88/42" },
+    "primary_reduction": {
+      "ratio": 2.095,
+      "teeth": "88/42"
+    },
     "gear_ratios": [
-      { "gear": 1, "ratio": 2.438, "teeth": "39/16" },
-      { "gear": 2, "ratio": 1.714, "teeth": "36/21" },
-      { "gear": 3, "ratio": 1.333, "teeth": "32/24" },
-      { "gear": 4, "ratio": 1.111, "teeth": "30/27" },
-      { "gear": 5, "ratio": 0.966, "teeth": "28/29" },
-      { "gear": 6, "ratio": 0.852, "teeth": "23/27" }
+      {
+        "gear": 1,
+        "ratio": 2.438,
+        "teeth": "39/16"
+      },
+      {
+        "gear": 2,
+        "ratio": 1.714,
+        "teeth": "36/21"
+      },
+      {
+        "gear": 3,
+        "ratio": 1.333,
+        "teeth": "32/24"
+      },
+      {
+        "gear": 4,
+        "ratio": 1.111,
+        "teeth": "30/27"
+      },
+      {
+        "gear": 5,
+        "ratio": 0.966,
+        "teeth": "28/29"
+      },
+      {
+        "gear": 6,
+        "ratio": 0.852,
+        "teeth": "23/27"
+      }
     ],
-    "final_reduction": { "ratio": 3.067, "teeth": "46/15" },
-    "final_drive": "Chain"
+    "final_reduction": {
+      "ratio": 3.067,
+      "teeth": "46/15"
+    },
+    "final_drive": "Chain",
+    "chain": "DID 520VM4, 114 links",
+    "clutch_plates": {
+      "friction": 7,
+      "steel": 6,
+      "springs": 5
+    }
   },
   "mass_and_capacity": {
-    "curb_mass_kg": 218,
-    "dry_mass_kg_estimated": 199,
-    "fuel_capacity_l": 21
+    "curb_mass_kg": 220,
+    "dry_mass_kg_estimated": 201,
+    "fuel_capacity_l": 21,
+    "curb_mass_by_market_kg": {
+      "India": 220,
+      "UK_EU_US": 219,
+      "AU_LAMS": 218
+    }
   },
   "derived_for_modelling": {
     "note": "Calculated from the tyre sizes above, not from the spec sheet. Check against photos.",
