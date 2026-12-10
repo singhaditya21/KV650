@@ -29,7 +29,7 @@ DISCS = {"SYS-C_03_front_disc_right": 0.32, "SYS-C_04_front_disc_left": 0.32, "S
 
 
 def build():
-    for obj in parts.all_parts():
+    for obj in parts.meshes():
         names = {m.name for m in obj.data.materials if m}
         if obj.name in TYRES:
             xs = [(obj.matrix_world @ v.co).x for v in obj.data.vertices]

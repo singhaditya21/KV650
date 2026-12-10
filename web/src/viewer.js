@@ -159,9 +159,20 @@ export class Viewer {
       if (x && x.bom_code && !this.parts.has(x.bom_code)) {
         o.updateMatrix();
         o.matrixAutoUpdate = false;           // transforms are composed each frame (explode x animation)
+        // A part's own meshes: those whose nearest BOM ancestor is this part (an assembly's
+        // components keep theirs). The parent is the nearest BOM ancestor above it.
         const meshes = [];
-        o.traverse((c) => { if (c.isMesh) meshes.push({ mesh: c, material: c.material }); });
+        o.traverse((c) => {
+          if (!c.isMesh) return;
+          let q = c;
+          while (q && !q.userData?.bom_code) q = q.parent;
+          if (q === o) meshes.push({ mesh: c, material: c.material });
+        });
+        let up = o.parent;
+        while (up && !up.userData?.bom_code) up = up.parent;
         this.parts.set(x.bom_code, {
+          parentCode: up ? up.userData.bom_code : null,
+          level: x.level || 1,
           object: o,
           base: o.matrix.clone(),
           dir: new THREE.Vector3(...(x.explode_dir || [0, 0, 0])),
@@ -175,6 +186,14 @@ export class Viewer {
     });
     this.scene.add(root);
     this.root = root;
+    // Children per part, and each part's top-level ancestor (lists like CUTAWAY_HIDE name those).
+    for (const [code, p] of this.parts) {
+      p.children = [];
+      let top = code;
+      while (this.parts.get(top).parentCode) top = this.parts.get(top).parentCode;
+      p.top = top;
+    }
+    for (const [code, p] of this.parts) if (p.parentCode) this.parts.get(p.parentCode).children.push(code);
     this._systemDirections();
     this._buildLeaders();
     this.rig = new Rig(this.parts);
@@ -189,6 +208,7 @@ export class Viewer {
     const centre = new THREE.Vector3(0, 0.6, 0);
     const sums = new Map();
     for (const p of this.parts.values()) {
+      if (p.parentCode) continue;
       const e = sums.get(p.system) || { sum: new THREE.Vector3(), n: 0 };
       e.sum.add(p.pivot);
       e.n += 1;
@@ -214,11 +234,32 @@ export class Viewer {
   }
 
   setExplode(t) { this.explodeT = t; }
-  setExplodeMode(mode) { this.explodeMode = mode; }        // 'all' or 'system'
+  // 'all': systems and assemblies apart; 'deep': that plus every assembly's components;
+  // 'system': only the selected part's system; 'assembly': only the selected assembly's
+  // components, laid out along their axes like a parts diagram.
+  setExplodeMode(mode) { this.explodeMode = mode; }
+
+  // The assembly a selection belongs to (itself if it has components).
+  selectedAssembly() {
+    let code = this.selected;
+    while (code && !this.parts.get(code).children.length) code = this.parts.get(code).parentCode;
+    return code || null;
+  }
+
+  // Offset of a component from its place in the assembly, in model space.
+  _componentOffset(p, t, out) {
+    out.set(0, 0, 0);
+    if (!t) return out;
+    const mode = this.explodeMode;
+    if (mode === 'deep' || (mode === 'assembly' && p.parentCode === this.selectedAssembly())) {
+      out.addScaledVector(p.dir, p.dist * t);
+    }
+    return out;
+  }
 
   _explodeOffset(p, t, out) {
     out.set(0, 0, 0);
-    if (!t) return out;
+    if (!t || this.explodeMode === 'assembly') return out;
     if (this.explodeMode === 'system') {
       const sys = this.selected && this.parts.get(this.selected).system;
       if (sys && p.system === sys) out.addScaledVector(p.dir, p.dist * t);
@@ -233,7 +274,27 @@ export class Viewer {
     const off = new THREE.Vector3();
     const pos = this.leaders.geometry.attributes.position;
     let i = 0;
+    const q = new THREE.Quaternion();
+    const home = new THREE.Vector3();
+    const local = new THREE.Vector3();
+    // Parents come before their components in this map (load order), so a component can use
+    // its assembly's matrix from this frame.
     for (const [code, p] of this.parts) {
+      if (p.parentCode) {
+        // Components: the offset is in model space; express it in the assembly's frame.
+        const parent = this.parts.get(p.parentCode).object.matrix;
+        this._componentOffset(p, t, off);
+        q.setFromRotationMatrix(parent).invert();
+        local.copy(off).applyQuaternion(q);
+        p.object.matrix.makeTranslation(local.x, local.y, local.z).multiply(tmp.copy(p.base));
+        p.object.matrixWorldNeedsUpdate = true;
+        if (off.lengthSq() > 1e-8 && p.object.visible && this.parts.get(p.parentCode).object.visible) {
+          home.setFromMatrixPosition(tmp.multiplyMatrices(parent, p.base));
+          pos.setXYZ(i++, home.x, home.y, home.z);
+          pos.setXYZ(i++, home.x + off.x, home.y + off.y, home.z + off.z);
+        }
+        continue;
+      }
       this._explodeOffset(p, t, off);
       const m = p.object.matrix.makeTranslation(off.x, off.y, off.z);
       const a = anim.get(code);
@@ -265,11 +326,18 @@ export class Viewer {
     this._emit('isolate', this.isolated);
   }
 
+  // True if a is b, or a is above or below b in the part tree.
+  _related(a, b) {
+    for (let c = a; c; c = this.parts.get(c).parentCode) if (c === b) return true;
+    for (let c = b; c; c = this.parts.get(c).parentCode) if (c === a) return true;
+    return false;
+  }
+
   _applyVisibility() {
     for (const [code, p] of this.parts) {
-      const cut = this.cutaway && CUTAWAY_HIDE.includes(code);
-      const unfitted = p.extras.accessory && !this.fitted.has(code);
-      p.object.visible = !unfitted && (this.isolated ? code === this.selected : !cut);
+      const cut = this.cutaway && CUTAWAY_HIDE.includes(p.top);
+      const unfitted = this.parts.get(p.top).extras.accessory && !this.fitted.has(p.top);
+      p.object.visible = !unfitted && (this.isolated ? this._related(code, this.selected) : !cut);
     }
   }
 
@@ -312,11 +380,15 @@ export class Viewer {
     });
     this.wireMat ||= new THREE.MeshBasicMaterial({ color: '#56616b', wireframe: true, transparent: true, opacity: 0.35 });
     const mode = this.mode || 'solid';
+    const inside = (code) => {
+      for (let c = code; c; c = this.parts.get(c).parentCode) if (c === this.selected) return true;
+      return false;
+    };
     for (const [code, p] of this.parts) {
-      const keep = code === this.selected;
+      const keep = !!this.selected && inside(code);
       let look = 'original';
-      if (mode === 'xray' && (CUTAWAY_HIDE.includes(code) || XRAY_EXTRA.includes(code) || p.system === 'SYS-G') && !keep) look = 'ghost';
-      if (mode === 'ghost' && !keep && (this.selected || CUTAWAY_HIDE.includes(code))) look = 'ghost';
+      if (mode === 'xray' && (CUTAWAY_HIDE.includes(p.top) || XRAY_EXTRA.includes(p.top) || p.system === 'SYS-G') && !keep) look = 'ghost';
+      if (mode === 'ghost' && !keep && (this.selected || CUTAWAY_HIDE.includes(p.top))) look = 'ghost';
       if (mode === 'wireframe' && !keep) look = 'wire';
       for (const m of p.meshes) {
         m.mesh.material = look === 'ghost' ? this.ghostMat : look === 'wire' ? this.wireMat : m.material;

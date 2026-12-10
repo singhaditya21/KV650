@@ -47,6 +47,12 @@ def check(objects, allow_test=False):
             problems.append(f"{obj.name}: not a valid BOM code")
         elif bom.system_of(obj.name) == "TEST" and not allow_test:
             problems.append(f"{obj.name}: test part in a real build")
+        if parts.is_assembly(obj):
+            if not parts.children_of(obj):
+                problems.append(f"{obj.name}: assembly has no components")
+            continue
+        if obj.get("level") == 2 and obj.parent is None:
+            problems.append(f"{obj.name}: component is not parented to its assembly")
         if len(obj.data.polygons) == 0:
             problems.append(f"{obj.name}: mesh has no faces")
         if not obj.data.materials or any(m is None for m in obj.data.materials):

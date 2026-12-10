@@ -18,12 +18,12 @@ const SYSTEMS = {
 const LABELS = {
   spec: 'Spec', materials_list: 'Materials', size_mm: 'Size (W x H x L)', material: 'Material', travel_mm: 'Travel (mm)', bore_mm: 'Bore (mm)', stroke_mm: 'Stroke (mm)',
   teeth: 'Teeth', ratios: 'Gear pairs', length_mm: 'Length (mm)', outer_diameter_mm: 'Outer diameter (mm)',
-  capacity_l: 'Capacity (L)', max_load_kg: 'Max load (kg)', tube_mm: 'Tube diameter (mm)', seat_height_mm: 'Seat height (mm)', note: 'Note',
+  components: 'Components', capacity_l: 'Capacity (L)', max_load_kg: 'Max load (kg)', tube_mm: 'Tube diameter (mm)', seat_height_mm: 'Seat height (mm)', note: 'Note',
 };
 // 'name' is added by Three's GLTFLoader (the node's original name) and repeats the code.
 const HIDDEN = new Set(['bom_code', 'system', 'title', 'explode_dir', 'explode_dist', 'assumed', 'name', 'pivot_gltf',
   'small_end', 'shock_lower_mount', 'slide_axis_gltf', 'lift_axis_gltf', 'rotation_axis', 'steers',
-  'accessory', 'requires']);
+  'accessory', 'requires', 'level', 'parent']);
 
 // The model URL carries a version so a cached copy is never reused after the model changes:
 // a content hash in builds (see vite.config.js), and a timestamp in development, where the
@@ -198,7 +198,8 @@ function showCard(x) {
   const service = serviceHtml(x.bom_code);
   card.innerHTML = `<button class="close" type="button" aria-label="Close">×</button>
     <h2>${escapeHtml(x.title)}</h2>
-    <div class="code">${escapeHtml(x.bom_code)} · ${escapeHtml(SYSTEMS[x.system] || x.system)}</div>
+    <div class="code">${escapeHtml(x.bom_code)} · ${escapeHtml(SYSTEMS[x.system] || x.system)}${x.parent
+      ? ` › <a href="#" class="crumb" data-code="${escapeHtml(x.parent)}">${escapeHtml(viewer.parts.get(x.parent)?.extras.title || x.parent)}</a>` : ''}</div>
     <dl>${rows}</dl>${assumed}${service}
     <div class="actions">
       <button type="button" data-act="frame">Frame</button>
@@ -206,33 +207,53 @@ function showCard(x) {
     </div>
     <div class="keys">Esc clears · F frames · I isolates</div>`;
   card.querySelector('.close').addEventListener('click', () => viewer.select(null));
+  card.querySelector('.crumb')?.addEventListener('click', (e) => { e.preventDefault(); viewer.select(e.target.dataset.code); });
   card.querySelector('[data-act="frame"]').addEventListener('click', () => viewer.frameSelected());
   card.querySelector('[data-act="isolate"]').addEventListener('click', () => viewer.setIsolate(!viewer.isolated));
   card.hidden = false;
 }
 
+function partButton(code, title, depth) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.dataset.code = code;
+  b.dataset.search = `${code} ${title}`.toLowerCase();
+  b.textContent = title;
+  if (depth) b.classList.add('component');
+  b.addEventListener('click', () => viewer.select(code, { frame: true }));
+  return b;
+}
+
+// Parts tree: system > part, and assembly > components (collapsed until opened or selected).
 function buildList(parts) {
   const bySystem = new Map();
   for (const [code, p] of parts) {
-    const sys = p.extras.system;
-    if (!bySystem.has(sys)) bySystem.set(sys, []);
-    bySystem.get(sys).push([code, p.extras.title]);
+    if (p.parentCode) continue;
+    if (!bySystem.has(p.system)) bySystem.set(p.system, []);
+    bySystem.get(p.system).push(code);
   }
   list.innerHTML = '';
   for (const sys of Object.keys(SYSTEMS)) {
-    const items = (bySystem.get(sys) || []).sort();
-    if (!items.length) continue;
+    const codes = (bySystem.get(sys) || []).sort();
+    if (!codes.length) continue;
     const det = document.createElement('details');
     det.open = true;
-    det.innerHTML = `<summary>${escapeHtml(SYSTEMS[sys])} <span class="count">${items.length}</span></summary>`;
-    for (const [code, title] of items) {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.dataset.code = code;
-      b.dataset.search = `${code} ${title}`.toLowerCase();
-      b.textContent = title;
-      b.addEventListener('click', () => viewer.select(code, { frame: true }));
-      det.appendChild(b);
+    det.innerHTML = `<summary>${escapeHtml(SYSTEMS[sys])} <span class="count">${codes.length}</span></summary>`;
+    for (const code of codes) {
+      const p = parts.get(code);
+      if (!p.children.length) {
+        det.appendChild(partButton(code, p.extras.title, 0));
+        continue;
+      }
+      const asm = document.createElement('details');
+      asm.className = 'asm';
+      const sum = document.createElement('summary');
+      const b = partButton(code, p.extras.title, 0);
+      b.insertAdjacentHTML('beforeend', ` <span class="count">${p.children.length}</span>`);
+      sum.appendChild(b);
+      asm.appendChild(sum);
+      for (const c of p.children) asm.appendChild(partButton(c, parts.get(c).extras.title, 1));
+      det.appendChild(asm);
     }
     list.appendChild(det);
   }
@@ -241,8 +262,14 @@ function buildList(parts) {
 search.addEventListener('input', () => {
   const q = search.value.trim().toLowerCase();
   for (const b of list.querySelectorAll('button')) b.hidden = q && !b.dataset.search.includes(q);
-  for (const d of list.querySelectorAll('details')) {
-    d.hidden = ![...d.querySelectorAll('button')].some((b) => !b.hidden);
+  // Inner assemblies first, so a match inside one keeps its whole branch visible and open.
+  for (const d of [...list.querySelectorAll('details')].reverse()) {
+    const any = [...d.querySelectorAll('button')].some((b) => !b.hidden);
+    d.hidden = !any;
+    if (any && q && d.classList.contains('asm')) {
+      d.open = true;
+      d.querySelector('summary button').hidden = false;
+    }
   }
 });
 
@@ -251,6 +278,7 @@ viewer.on('select', (x) => {
   for (const b of list.querySelectorAll('button')) {
     const on = !!x && b.dataset.code === x.bom_code;
     b.setAttribute('aria-current', String(on));
+    if (on && x.parent) b.closest('details.asm').open = true;
     if (on && !document.getElementById('parts-panel').hidden) b.scrollIntoView({ block: 'nearest' });
   }
 });

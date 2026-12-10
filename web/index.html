@@ -46,7 +46,9 @@
           <label class="slider">Explode <input id="explode" type="range" min="0" max="1" step="0.01" value="0" /></label>
           <select id="explode-mode" aria-label="What to explode">
             <option value="all">All systems</option>
+            <option value="deep">Everything, down to components</option>
             <option value="system">Selected part's system</option>
+            <option value="assembly">Selected assembly's components</option>
           </select>
           <label class="toggle"><input id="cutaway" type="checkbox" /> Cutaway</label>
           <label class="toggle"><input id="ao" type="checkbox" checked /> Ambient occlusion</label>
