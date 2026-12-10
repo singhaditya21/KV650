@@ -21,9 +21,15 @@ def export_glb(path, objects):
     """
     os.makedirs(os.path.dirname(path), exist_ok=True)
     saved = {}
+    added = []
     for obj in objects:
         saved[obj.name] = tuple(obj["explode_dir"])
         obj["explode_dir"] = to_gltf(obj["explode_dir"])
+        # Triangulate on export only, so the exporter can compute tangents for
+        # every part (n-gon caps otherwise block them). Smooth normals are kept.
+        tri = obj.modifiers.new("ExportTriangulate", "TRIANGULATE")
+        tri.keep_custom_normals = True
+        added.append((obj, tri))
     try:
         bpy.ops.object.select_all(action="DESELECT")
         for obj in objects:
@@ -44,6 +50,8 @@ def export_glb(path, objects):
     finally:
         for obj in objects:
             obj["explode_dir"] = saved[obj.name]
+        for obj, tri in added:
+            obj.modifiers.remove(tri)
     return path
 
 

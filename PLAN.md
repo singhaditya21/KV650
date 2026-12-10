@@ -2,7 +2,14 @@
 
 How the photorealistic Versys 650 visualizer will be built. [README.md](README.md) describes what the app will do; this file covers how to get there.
 
-> **Status: phase 2 in progress.** The pipeline (phase 1) and most references (phase 0) are done; left-side, rear and internal references are still missing. Modelled so far, matched to the studio side photo: wheels and brakes (SYS-C, 12 parts), frame and swingarm (SYS-A, 5 parts), and suspension and steering (SYS-B, 9 parts), all first pass. That completes the rolling chassis. Engine exterior, exhaust and final drive (SYS-D, 12 parts), cooling and intake (6 more SYS-D parts), and a first pass of bodywork and lighting (SYS-E, 14 parts) are done too, 58 parts in all. Next: controls and electrics (SYS-F: handlebar, levers, mirrors, instrument cluster, footrests), then a bodywork refinement pass.
+> **Status: phase 2 in progress.** The pipeline (phase 1) and most references (phase 0) are done; left-side, rear and internal references are still missing. Modelled so far, matched to the studio side photo: wheels and brakes (SYS-C, 12 parts), frame and swingarm (SYS-A, 5 parts), and suspension and steering (SYS-B, 9 parts), all first pass. That completes the rolling chassis. Engine exterior, exhaust and final drive (SYS-D, 12 parts), cooling and intake (6 more SYS-D parts), a first pass of bodywork and lighting (SYS-E, 14 parts), and controls (SYS-F, 14 parts) are done too: 72 parts, the whole bike. Next: a refinement pass on the bodywork (nose and side panels), then the engine internals for the cutaway, then materials and textures (phase 3).
+
+### Refinements noted for controls
+
+- Bar bend between the traced clamp and bar end, lever shapes and the mirror heads are approximate.
+- The instrument cluster's exact position and tilt are hidden in side views; it is placed from the rider's-view photo.
+- Rider footrest brackets and the pedals follow the footrest diagram loosely; the left side (gear lever, side stand) has no photo yet.
+- Battery, wiring, horn and ECU are not modelled (hidden).
 
 ### Refinements noted for bodywork (first pass)
 

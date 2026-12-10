@@ -223,6 +223,25 @@ def boolean_difference(obj, cutters, solver="EXACT"):
     return obj
 
 
+def triangulate(obj):
+    """Split n-gons into triangles (needed for tangents on concave faces)."""
+    mod = obj.modifiers.new("Triangulate", "TRIANGULATE")
+    mod.quad_method = "BEAUTY"
+    mod.ngon_method = "BEAUTY"
+    return apply_modifiers(obj)
+
+
+def recalc_normals(obj):
+    """Make face normals point outwards again (after a mirroring remap of vertices)."""
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(obj.data)
+    bm.free()
+    obj.data.update()
+    return obj
+
+
 def material(obj, mat):
     """Give a piece a single material before it is joined into a part."""
     obj.data.materials.clear()

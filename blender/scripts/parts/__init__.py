@@ -23,4 +23,5 @@ BUILD_ORDER = [
     "drivetrain",          # SYS-D sprockets and chain
     "cooling_intake",      # SYS-D radiator, fan, hoses, airbox, throttle bodies
     "bodywork",            # SYS-E bodywork and lighting
+    "controls",            # SYS-F controls, footrests, instruments
 ]
