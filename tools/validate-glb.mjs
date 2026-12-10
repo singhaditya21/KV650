@@ -1,11 +1,11 @@
-// Validate an exported .glb: Khronos glTF Validator, plus KV650 part checks.
+// Validate an exported .glb: Khronos glTF Validator, plus KV650 engineering BOM checks.
 // Usage: node tools/validate-glb.mjs build/kv650.glb [--allow-test]
 
 import { readFile } from 'node:fs/promises';
 import validator from 'gltf-validator';
 
 // Parts and assemblies SYS-B_01_slug; components of assembly SYS-B_01 are SYS-B_01-03_slug.
-const CODE_RE = /^(SYS-[A-G]|TEST)_(\d{2})(?:-(\d{2}))?_([a-z0-9]+(?:_[a-z0-9]+)*)$/;
+const CODE_RE = /^(SYS-[A-F]|TEST)_(\d{2})(?:-(\d{2}))?_([a-z0-9]+(?:_[a-z0-9]+)*)$/;
 
 const path = process.argv[2];
 const allowTest = process.argv.includes('--allow-test');
@@ -36,32 +36,24 @@ let components = 0;
 for (const node of parts) {
   const match = CODE_RE.exec(node.name ?? '');
   if (!match) {
-    problems.push(`${node.name}: mesh node name is not a BOM code`);
+    problems.push(`${node.name}: mesh node name is not a valid SYS-A..F BOM code`);
     continue;
   }
   if (match[1] === 'TEST' && !allowTest) problems.push(`${node.name}: test part in a real build`);
   if (node.extras?.bom_code !== node.name) problems.push(`${node.name}: extras.bom_code missing or different`);
   if (!Array.isArray(node.extras?.explode_dir)) problems.push(`${node.name}: extras.explode_dir missing`);
+  if (!Array.isArray(node.extras?.pivot_gltf)) problems.push(`${node.name}: extras.pivot_gltf missing`);
   if (match[3]) components++;
   else if (node.mesh === undefined) assemblies++;
   else bySystem[match[1]] = (bySystem[match[1]] ?? 0) + 1;
   if (node.mesh === undefined && !(node.children ?? []).length) problems.push(`${node.name}: assembly has no components`);
 }
 
-// The configurator recolours these materials by name, so each must survive optimisation
-// (gltf-transform's dedup merges materials with identical values into one).
-if (!allowTest) {
-  const names = new Set((gltf.materials ?? []).map((m) => m.name));
-  for (const name of ['paint_versys_grey', 'paint_accent', 'fork_anodised']) {
-    if (!names.has(name)) problems.push(`material ${name} missing (merged by dedup?)`);
-  }
-}
-
 const info = report.info ?? {};
 console.log(`${path}`);
 console.log(`  validator: ${numErrors} errors, ${numWarnings} warnings`);
 console.log(`  parts: ${parts.length - assemblies - components} simple (${Object.entries(bySystem).map(([s, n]) => `${s} ${n}`).join(', ') || 'none'}), `
-  + `${assemblies} assemblies, ${components} components`);
+  + `${assemblies} assemblies, ${components} components (${parts.length} total BOM items)`);
 if (info.totalTriangleCount !== undefined) console.log(`  triangles: ${info.totalTriangleCount}`);
 console.log(`  extensions: ${(gltf.extensionsUsed ?? []).join(', ') || 'none'}`);
 console.log(`  size: ${(bytes.byteLength / 1024).toFixed(1)} KB`);

@@ -13,13 +13,12 @@ SYSTEMS = {
     "SYS-D": "Engine and drivetrain",
     "SYS-E": "Bodywork and lighting",
     "SYS-F": "Controls and electrics",
-    "SYS-G": "Touring accessories",
     "TEST": "Pipeline test parts (never shipped)",
 }
 
 # Parts and assemblies: SYS-B_01_fork_outer_right. Components of an assembly add their own
 # two-digit index after the assembly's: SYS-B_01-03_spring is component 3 of SYS-B_01.
-CODE_RE = re.compile(r"^(SYS-[A-G]|TEST)_(\d{2})(?:-(\d{2}))?_([a-z0-9]+(?:_[a-z0-9]+)*)$")
+CODE_RE = re.compile(r"^(SYS-[A-F]|TEST)_(\d{2})(?:-(\d{2}))?_([a-z0-9]+(?:_[a-z0-9]+)*)$")
 
 
 def code(system, index, slug):

@@ -162,13 +162,13 @@ def _fork_outer(s):
          SEAL_U + 0.024, materials.get("slide_bush"), -0.07),
         ("backup_washer", "Seal back-up washer", hardware.washer("bw", 2 * ir, 2 * (OUTER_R + 0.0010), 0.0015),
          SEAL_U + 0.021, materials.get("zinc_steel"), -0.10),
-        ("oil_seal", "Oil seal", hardware.bush("os", 2 * ir, 2 * (OUTER_R + 0.0010), 0.010),
+        ("oil_seal", "Oil seal (41 mm radial lip)", hardware.oil_seal("os", 2 * ir, 2 * (OUTER_R + 0.0010), 0.010),
          SEAL_U + 0.010, materials.get("rubber"), -0.13),
-        ("stopper_ring", "Oil seal stopper ring", hardware.circlip("sr", 2 * (OUTER_R + 0.0005), 0.0016),
+        ("stopper_ring", "Oil seal stopper ring", hardware.circlip("sr", 2 * (OUTER_R + 0.0005), 0.0016, internal=True),
          SEAL_U + 0.006, materials.get("zinc_steel"), -0.16),
     ]
     for slug, title, obj, u, mat, dist in stack:
-        _along_fork(obj, s, u)
+        geom.smooth(_along_fork(obj, s, u), 32)
         comp(slug, title, obj, mat, -dist if dist < 0 else dist, direction=tuple(-up))
     dust = _tube_z(f"dust_seal_{side}", [
         (ir, -0.012), (INNER_R + 0.0040, -0.012), (OUTER_R + 0.0015, -0.002),
@@ -258,10 +258,12 @@ def _fork_inner(s):
     # Bottom bolt holding the internals, with its copper gasket (fiche 92153, 44045).
     bolt = hardware.socket_bolt(f"bottom_bolt_{side}", 0.008, 0.022)
     hardware.place(bolt, _fork_point(s, -0.030), tuple(-up))
-    comp("bottom_bolt", "Bottom bolt (M8)", bolt, materials.get("zinc_steel"), 0.09, direction=tuple(-up))
+    geom.smooth(bolt, 32)
+    comp("bottom_bolt", "Bottom bolt (M8 x 1.25 Allen)", bolt, materials.get("zinc_steel"), 0.09, direction=tuple(-up))
     gasket = hardware.washer(f"gasket_{side}", 0.0082, 0.014, 0.0015)
     hardware.place(gasket, _fork_point(s, -0.0315), tuple(-up))
-    comp("bottom_gasket", "Bottom bolt gasket", gasket, materials.get("copper_washer"), 0.06, direction=tuple(-up))
+    geom.smooth(gasket, 32)
+    comp("bottom_gasket", "Bottom bolt copper crush gasket", gasket, materials.get("copper_washer"), 0.06, direction=tuple(-up))
 
     # Axle clamp bolts in the split boss behind the axle (fiche 92154), heads down.
     back = Vector((0.0, math.cos(RAKE), -math.sin(RAKE))) * 0.031
@@ -269,7 +271,8 @@ def _fork_inner(s):
         b = hardware.socket_bolt(f"axle_clamp_bolt_{side}_{k}", 0.008, 0.030)
         p = _fork_point(s, -0.022) + back + Vector((s * 0.004 + dx, 0, 0))
         hardware.place(b, p, tuple(-up))
-        comp(f"axle_clamp_bolt_{k + 1}", f"Axle clamp bolt {k + 1} (M8)", b, materials.get("zinc_steel"), 0.07,
+        geom.smooth(b, 32)
+        comp(f"axle_clamp_bolt_{k + 1}", f"Axle clamp bolt {k + 1} (M8 x 1.25 Allen)", b, materials.get("zinc_steel"), 0.07,
              direction=tuple(-up))
     return asm
 
@@ -296,12 +299,16 @@ def _on_steering_axis(obj, z):
 
 
 def _yoke_slab(name, fork_r, stem_r, rear_r, thickness, bore_r):
-    """Yoke plate with bores for the fork tubes and the stem."""
+    """Yoke plate with bores and clamp split slots for the fork tubes and the stem."""
     slab = geom.slab(name, _yoke_outline(fork_r, stem_r, rear_r), 0.0, thickness)
     cutters = [geom.cylinder(f"{name}_bore_{k}", bore_r, thickness * 4, segments=40, axis="Z",
                              center=(x, -OFFSET, 0.0)) for k, x in enumerate((-FORK_X, FORK_X))]
+    # Clamp split slots on the outboard flank of each fork bore so pinch bolts bridge a real gap.
+    for k, s in enumerate((-1, 1)):
+        cutters.append(geom.box(f"{name}_slot_{k}", (0.030, 0.0025, thickness * 3),
+                                center=(s * (FORK_X + bore_r + 0.010), -OFFSET, 0.0)))
     geom.boolean_difference(slab, cutters)
-    geom.bevel(slab, 0.004, segments=3, angle_deg=40)
+    geom.bevel(slab, 0.003, segments=2, angle_deg=40)
     geom.apply_modifiers(slab)
     return slab
 
@@ -313,9 +320,9 @@ def _pinch_bolts(asm, start, z, thickness, count, prefix):
         for k in range(count):
             dz = 0.0 if count == 1 else (k - 0.5) * thickness * 0.5
             b = hardware.socket_bolt(f"{prefix}_{s}_{k}", 0.008, 0.032)
-            local = Vector((s * (FORK_X + 0.030), -OFFSET + 0.016, dz))
+            local = Vector((s * (FORK_X + 0.030), -OFFSET - 0.016, dz))
             hardware.place(b, local, (0, -1, 0))
-            _on_steering_axis(b, z)
+            geom.smooth(_on_steering_axis(b, z), 32)
             made.append((b, s, k))
     return made
 
@@ -339,17 +346,17 @@ def _lower_yoke():
     parts.register_component(asm, n, "yoke_stem", "Lower yoke and steering stem", forged, None, explode_dist=0.0)
     # Bearings and the adjusting nut ride up the stem when it comes apart; the dust seal sits on the yoke.
     pieces = [
-        ("dust_seal", "Stem dust seal", hardware.bush("ds", 0.026, 0.050, 0.004), 0.036, "rubber", 0.06),
-        ("lower_bearing", "Lower steering bearing (taper roller)", hardware.bush("lb", 0.025, 0.052, 0.016),
-         0.040, "bearing_steel", 0.10),
-        ("upper_bearing", "Upper steering bearing (taper roller)", hardware.bush("ub", 0.025, 0.047, 0.015),
-         stem_len - 0.050, "bearing_steel", 0.18),
-        ("adjusting_nut", "Stem adjusting nut", hardware.nut("an", 0.025, 0.010), stem_len - 0.032,
-         "zinc_steel", 0.24),
+        ("dust_seal", "Stem lower dust seal", hardware.oil_seal("ds", 0.026, 0.050, 0.0045), 0.0355, "rubber", 0.06),
+        ("lower_bearing", "Lower steering bearing (30 x 52 x 16 mm)",
+         hardware.ball_bearing("lb", 0.030, 0.052, 0.016, balls=12), 0.040, "bearing_steel", 0.10),
+        ("upper_bearing", "Upper steering bearing (25 x 47 x 15 mm)",
+         hardware.ball_bearing("ub", 0.025, 0.047, 0.015, balls=11), stem_len - 0.050, "bearing_steel", 0.18),
+        ("adjusting_nut", "Stem preload adjusting nut (M25 x 1.5)", hardware.nut("an", 0.025, 0.010),
+         stem_len - 0.032, "zinc_steel", 0.24),
     ]
     for slug, title, obj, u, mat, dist in pieces:
         hardware.place(obj, (0, 0, u), (0, 0, 1))
-        _on_steering_axis(obj, LOWER_YOKE_Z)
+        geom.smooth(_on_steering_axis(obj, LOWER_YOKE_Z), 32)
         n += 1
         parts.register_component(asm, n, slug, title, obj, materials.get(mat), explode_dir=tuple(up),
                                  explode_dist=dist)
@@ -384,8 +391,8 @@ def _top_yoke():
     nut_obj = hardware.nut("stem_head_nut", 0.024, 0.014, flange=True)
     hardware.place(nut_obj, (0, 0, 0.027), (0, 0, 1))
     for slug, title, obj, mat, dist in (("stem_washer", "Stem head washer", washer_obj, "zinc_steel", 0.14),
-                                        ("stem_head_nut", "Steering stem head nut", nut_obj, "zinc_steel", 0.20)):
-        _on_steering_axis(obj, TOP_YOKE_Z)
+                                        ("stem_head_nut", "Steering stem head nut (M24 x 1.5)", nut_obj, "zinc_steel", 0.20)):
+        geom.smooth(_on_steering_axis(obj, TOP_YOKE_Z), 32)
         n += 1
         parts.register_component(asm, n, slug, title, obj, materials.get(mat), explode_dir=tuple(up),
                                  explode_dist=dist)

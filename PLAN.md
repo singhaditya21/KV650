@@ -1,260 +1,97 @@
-# KV650 build plan
+# KV650 Engineering Build Plan
 
-How the photorealistic Versys 650 visualizer will be built. [README.md](README.md) describes what the app will do; this file covers how to get there.
+How the **Kawasaki Versys 650 (KLE650)** 3D mechanical engineering teardown, bill-of-materials (BOM), and kinematics analyzer is built. [README.md](README.md) covers what the application does and how to run it; this document defines the engineering standard, architecture, and fiche-by-fiche roadmap.
 
-> **Status: every phase has a first pass, and the app is live at https://singhaditya21.github.io/KV650/** (deployed by `.github/workflows/deploy-pages.yml` on each push to master that changes `web/`). Remaining work is the refinements listed below. The history: the pipeline (phase 1) and most references (phase 0) are done; left-side, rear and internal references are still missing. Modelled so far, matched to the studio side photo: wheels and brakes (SYS-C, 12 parts), frame and swingarm (SYS-A, 5 parts), and suspension and steering (SYS-B, 9 parts), all first pass. That completes the rolling chassis. Engine exterior, exhaust and final drive (SYS-D, 12 parts), cooling and intake (6 more SYS-D parts), a first pass of bodywork and lighting (SYS-E, 14 parts), and controls (SYS-F, 14 parts) are done too: 72 parts, the whole bike. The bodywork has had one refinement pass, and the engine internals for the cutaway are modelled (16 more SYS-D parts, 88 in all). Phase 3 has a first pass: eight procedural normal maps (tyre tread, disc turning marks, radiator fins, cast grain, plastic stipple, seat vinyl, paint flake, brushed steel) generated in code, UV-mapped onto the parts and exported as WebP; the whole model is 3.3 MB. Phase 4 has a first pass: a Vite + Three.js viewer (`web/`) with studio environment reflections, ACES Filmic tone mapping, soft shadows, GTAO ambient occlusion and bloom on the LEDs, plus camera presets, part picking with an info card from the model's metadata, a searchable parts list, an explode slider and a cutaway toggle. Phase 7 has a first pass too: the viewer animates the crank, rods, pistons, valves, cams, clutch, gearbox, balancer, sprockets and wheels from the model's metadata (official primary, gear and final ratios; valve timing matched to the phased cam lobes), plus front and rear suspension travel (the shock telescopes between its eyes) and steering, driven by a dyno panel with RPM, gear, slow motion and road speed. Checked numerically in the browser: the rods stay on the piston pins over a full 720 degree cycle, the stroke is 60.00 mm, and the shock's lower eye tracks the swingarm exactly. Phase 6 has a first pass: part cards list each part's materials and overall size (exported from Blender), with Frame and Isolate 360° actions; view modes are Solid, X-ray (cases and bodywork see-through), Ghost (everything but the selection see-through) and Wireframe; explode works across all systems or only the selected part's system, with dashed leader lines back to each part's home position; keyboard shortcuts are Esc, F and I. Phase 5 has a first pass: a Configure tab picks one of four two-tone colourways (bodywork paint, accent paint and the luggage lids recolour live), black or gold fork tubes, and four touring accessories modelled as a new SYS-G system (28 L panniers on rails, a 47 L top case on a carrier, engine guards, LED fog lamps that need the guards), with a live ex-showroom price from INR 8,63,000 and kerb mass from 218.0 kg, read from `web/src/data/configurator.json`. The choice is kept in the URL hash, so a configuration can be shared as a link. Accessory clearances were measured in the viewer: fog lamps stay 73 mm from the front tyre at full lock and full compression, panniers 96 mm from the rear tyre at full compression. Phase 8 has a first pass: engine sound synthesised in an AudioWorklet (`web/src/audio/`). Exhaust pulses fire at the real exhaust-valve openings (140 and 320 crank degrees, the 180/540 beat of a 180 degree twin), ring through a header waveguide and a muffler model, with intake roar, valve ticks, cam-chain whir, primary-gear whine, the starter motor and dyno roller noise on top. The rig now models engine speed in real time (starter cranking, catch and flare, finite rev rates that are slower in gear, overrun, a bouncing rev limiter and spin-down), so the picture, readouts and sound share one rpm. Checked by rendering offline: the firing-cycle harmonics at k = 2 and 6 are suppressed, as two pulses a quarter-cycle apart require, and nothing clips. Phase 9 has a first pass: GitHub Pages hosting, with the model URL versioned by its content hash. Budgets are met with room to spare: 362k triangles (budget 1-2 M), about 4.4 MB first load (budget 25 MB), and smooth frame rates on desktop. Next: the refinements below.
+---
 
-### Front-end rebuild (in progress)
+## 1. Core Engineering Mandate
 
-Goal: showroom realism matched to Kawasaki's 2027 studio photos, and a parts-diagram explode down to
-individual components. Parts can now be assemblies (an empty grouping component meshes; codes like
-`SYS-B_01-03_cap` for component 3 of `SYS-B_01`). The viewer animates assemblies, and explode depth
-can stop at systems, go down to every component, or drill into the selected assembly; the parts list
-is a tree. Done: fork legs (Showa separate-function layout from the spec research: spring and preload
-left, damping and rebound right; caps, adjusters, rods, seal stacks, bushes, spring and collar,
-cartridge, bolts, gasket) and both yokes (pinch bolts, stem nut and washer, bearings, adjusting nut,
-dust seal); front wheel (casting, 6004 bearings, distance collar, grease seals, axle collars, valve);
-both 300 mm discs (rotor, carrier, 10 floating buttons, 5 bolts each); both Nissin calipers (body,
-pistons and seals, pads, pad pin and spring, bleed valve and cap, holder, slide pins and boots, banjo
-bolt and copper washers, mounting bolts): 11 assemblies, 135 components. Next: the cowl, headlight,
-screen, mirrors, handlebar and fender, matched to the new studio photos. Known
-fixes for that pass: handlebar ends 25 mm too wide each side, mirrors about 50 mm too high, cam
-sprockets 36T instead of 34T, a four-position screen with 80 mm travel.
+1. **Pure Engineering Visualizer (Not a Consumer Configurator)**
+   - No paint colourway pickers, no dealership pricing, no non-OEM options, and no generic touring luggage (`SYS-G` removed).
+   - 100% of triangle, texture, and UI budget goes into mechanical fidelity, exploded teardown clarity, dimensional accuracy, fastener callouts, tightening torques, and live kinematics.
+2. **100× Macro Zoom & Screw-Level Explosion Standard**
+   - **`1×` baseline**: Whole-motorcycle elevation (`4.80 m` camera distance, `~2,700 mm` horizontal field of view).
+   - **`100×` macro inspection**: `0.048 m` (`48 mm`) camera distance (`~27 mm` horizontal field of view — a single `M6×20` flange bolt or `6004` ball bearing fills the viewport), with zoom unlocked past `200×` (`18 mm` distance), adaptive near-clip plane down to `0.5 mm`, and a live magnification (`1×`–`100×+`) + physical millimetre scale-bar HUD.
+   - **16-bit local vertex quantization** (`gltf-transform --quantize-position 16`): `<1 µm` vertex precision on fasteners so `0.8–1.5 mm` thread pitches never stair-step or deform.
+   - **Every fastener is a real component**: Every screw, bolt, stud, nut, washer, dowel pin, circlip, O-ring, gasket, oil seal, and bearing shown in Kawasaki's 36 official exploded parts diagrams (`3200 × 4134` fiche diagrams in `references/photos/kaw_diagram_*.gif`) is registered as its own BOM component and explodes along its true installation/thread axis.
+3. **100% Scripted Blender Python (`bpy`)**
+   - Every mesh, thread, casting boss, gasket contour, and bodywork shell is generated deterministically from Python scripts in `blender/scripts/`. No bought models, scans, external CAD imports, or hand-edited `.blend` files.
+4. **Full Factory Motorcycle, Mechanical-First**
+   - Mechanical systems (`SYS-A` through `SYS-D`, `SYS-F`) are rebuilt to fiche-level screw accuracy first.
+   - Factory bodywork and lighting (`SYS-E`) stay on the bike (and can be ghosted or hidden with one click to expose the naked chassis/engine) and are rebuilt with real shell wall thickness, mounting stays, rubber well-nuts, push-rivets, and JIS shoulder screws.
 
-### Refinements noted for audio
+---
 
-- The sound is synthesised, not sampled: its character (pipe length, muffler resonance, level balance) is tuned by ear and analysis, not matched to a recording of the bike.
-- Sound plays at real engine speed; slow motion slows only the picture.
-- No doppler, distance or camera-position effects.
+## 2. 100× Hardware & Component Modeling Rules
 
-### Refinements noted for the configurator
+At `100×` magnification (`~27 mm` viewport span), primitive cylinders and unthreaded pegs fail immediately. Every hardware builder in `blender/scripts/kv650/hardware.py` and every assembly script must obey:
 
-- Accessory prices and masses are estimates: Kawasaki India doesn't publish them. Confirm with a dealer.
-- Colourway hex values are by eye; India's colour list changes by model year.
-- Accessory shapes are generic (no reference photos), and the gold fork finish is not a Kawasaki option.
-- gltf-transform's dedup merges materials with identical values, so recolourable materials are kept slightly different and the validator checks they survive.
-- Production needs a versioned model URL when deployed (dev already skips the cache).
-
-### Refinements noted for drill-down
-
-- Torques and service notes cover 20 parts (`web/src/data/service.json`). Kawasaki's owner's manuals give only a few torques (rear axle nut, oil drain bolt, oil filter); front axle, caliper, sprocket and steering-stem torques are in the service manual, which isn't public, so they're left out. Intervals come from a third-party schedule that cites the 2021 manual, and are tagged as such on the cards.
-- The camera does not pull back as the bike explodes, so the top of a full explode can leave the frame.
-- The view and explode dropdowns are not deep-linkable (no URL state).
-
-### Refinements noted for animation
-
-- The chain keeps its 114 links while the path length changes with suspension travel, so the links are spread a
-  little tighter than the true 15.875 mm pitch (15.70-15.75 mm); there is no slack or sag. Rollers aren't phased
-  to the sprocket teeth.
-- Coolant warm-up runs about 6x faster than a real engine (the fan first cuts in after about 70 s of idling), and
-  the dyno gives the radiator no ram air, so the fan does all the cooling.
-- Valve timing (exhaust 140-380, intake 340-580 crank degrees) and 8.5 mm lift are estimates.
-- The TFT dashboard is an original layout, not Kawasaki's. Its odometer starts at an arbitrary 4,862 km and the fuel at 86 percent; trip and fuel run in real time from the dyno roller and the engine.
-
-### Refinements noted for materials
-
-- No baked ambient occlusion yet (planned with the viewer's post-processing instead: SSAO/GTAO).
-- Tyre sidewall lettering and decals are intentionally left off.
-- Colours are tuned by eye against the studio photos under the check-render lighting; recheck under the viewer's HDRI.
-
-### Refinements noted for the engine internals
-
-- Rod length (105 mm), compression height, valve sizes and angles, cam lobe profiles, clutch plate count and gear widths are estimates; bore, stroke, tooth counts and the primary ratio are official.
-- The output shaft moved to Y 0.072, Z 0.440 so the 39T first-gear wheel fits inside the crankcase and the chain's top run clears the swingarm pivot; the chain is now 114 links (derived, not checked against a parts list).
-- The cam chain is a plain band; its guides and tensioner are not modelled.
-- Internals are posed at crank angle 0 (right cylinder at top dead centre, valves closed); the web app animates them from the metadata.
-
-### Refinements noted for controls
-
-- Bar bend between the traced clamp and bar end, lever shapes and the mirror heads are approximate.
-- The instrument cluster's exact position and tilt are hidden in side views; it is placed from the rider's-view photo.
-- Rider footrest brackets and the pedals follow the footrest diagram loosely; the left side (gear lever, side stand) has no photo yet.
-- Battery, wiring, horn and ECU are not modelled (hidden).
-
-### Refinements noted for bodywork
-
-Done in the refinement pass: the nose is lofted through a creased section (flat flanks, shoulder crease, centre ridge); the side panels have the traced character crease, a black accent band and a black vent insert, and the lower wing wraps in around the radiator; the grey paint is darker and less metallic.
-
-Still open:
-- The windscreen is wider and flatter than the real one.
-- All widths are estimates; a straight-on front or top photo would pin them down.
-- The tank's black and grey paint split, and the tail's silver accents, are not modelled.
-- No decals or badges (intentionally; see the branding decision in phase 0).
-
-### Refinements noted for cooling and intake
-
-- Radiator, fan, airbox and throttle body positions are solved for clearance (fork compression and steering lock, head cover, frame pipes), not measured; the photos only show the radiator core through the side shroud.
-- Hose routing, the thermostat and the water pump position are approximate.
-
-### Refinements noted for the engine and drivetrain
-
-- Engine blocks are simple extrusions and slabs; the real castings have far more surface detail (ribs, bosses, cast lettering).
-- Cylinder tilt (25°), deck and head heights, and cylinder pitch are estimates that fit the exhaust port position in the photo.
-- The left side (generator cover, sprocket cover, output shaft and chain line) has no photo yet; the 112-link chain count follows from the estimated output shaft position.
-- Header colour (thin-film bronze) is a little bright against the photo; tune in the materials pass.
-- The black lower engine cowl seen in the photos is bodywork, to model with SYS-E.
-
-### Refinements noted for the suspension
-
-- The fork follows the official 25° rake; the photo suggests a slightly steeper visible leg, probably because only part of the upper tube shows.
-- Yoke plan shapes, their heights on the steering axis, and the fork top height are estimates (hidden by bodywork).
-- Fork leg spacing (205 mm between centres) and the outer tube diameter are assumed.
-- Shock spring coil count and wire size are estimates.
-
-### Refinements noted for the frame and swingarm
-
-- Pipes hidden by bodywork (main pipe path, head pipe height, cross members) are estimates from the parts diagram's layout, not measurements.
-- The swingarm arms are flat-sided extrusions of the traced right-arm profile; the left arm copies the right because there's no left-side photo yet.
-- Rider and passenger footrest brackets are not modelled yet (parts diagram F2160 is in the references).
-
-### Refinements noted for wheels and brakes
-
-- Tyre tread pattern and sidewall lettering (normal map, phase 3).
-- Front calipers are simplified curved blocks; the real castings are boxier, with visible bolts.
-- Rear disc has no ABS tone ring yet.
-- Rear caliper bracket shape is a placeholder; check it once the swingarm is modelled.
-- Rim widths (MT3.50 and MT4.50), hub sizes and disc hole patterns are assumed, not measured.
-
-## Decisions
-
-| Decision | Choice |
+| Element | 100× Geometry Requirement |
 | --- | --- |
-| Realism target | Photorealistic |
-| Where the geometry comes from | Modelled from scratch in Blender. No bought models, scans or CAD. |
-| Who models | Claude, by writing Blender Python (`bpy`) scripts. That includes the bodywork. |
-| Reference | Detailed photos from the internet, scaled from published dimensions |
-| Timeline | Whatever it takes. Quality comes first. |
+| **Metric threads (`M4`–`M20`)** | True 60° ISO helical V-thread profile at official metric pitch (`M5×0.8`, `M6×1.0`, `M8×1.25`, `M10×1.25`, `M12×1.25`, `M14×1.5`, `M16×1.5`, `M18×1.5`, `M20×1.5`), truncated crests/roots, 45° chamfered lead-in tip, and unthreaded grip shank + runout on partial-thread bolts. |
+| **JIS hex & hex-flange bolts** | 6-flat prism intersected with a 30° turned top chamfer (producing the circular washer-face ring and hyperbolic flat arcs), integral tapered flange, and under-head seating face. |
+| **Allen / socket-head screws** | True 6-flat recessed internal hex broaching with chamfered socket mouth and 118° conical drill bottom (cap, button-head, and countersunk variants). |
+| **JIS cross-head screws** | Pan and countersunk heads with recessed 4-wing JIS B 1012 cruciform drive slots. |
+| **Hex, flange & lock nuts** | Dual-sided (or flange + top) 30° chamfered hex flats and internal helical/annular metric thread ridges. |
+| **Fluid & brake hardware** | Hollow cross-drilled banjo bolts (radial fluid ports + axial bore), stepped wrench-hex bleed nipples with tapered seat and central bleed drilling, copper crush washers. |
+| **Retaining hardware** | Circlips with tapered crescent section, lug ears, and pliers pinholes; split cotter pins; dowel pins with chamfered ends; radial-lip oil seals; O-rings. |
+| **Rolling-element bearings** | Separate inner race, outer race, deep raceway chamfers, and visible steel balls/rollers or recessed seal shields (`6004`, `6204`, `6205`, needle bearings, steering tapered rollers). |
+| **Castings & mating faces** | Counterbored/spotfaced bolt bosses around every fastener hole, machined gasket sealing lands, alignment dowel bosses, and matched perimeter gaskets. |
 
-## How scripted modelling works
+---
 
-Every part is generated by a Python script kept in this repo. Re-running the scripts rebuilds the whole bike, so fixing a part means changing code.
+## 3. Coordinate, BOM & Hierarchy Conventions
 
-For each part, the loop is:
+- **Units & Axes**: Metres (`1:1` scale). Blender space: nose `-Y`, rider's left `+X`, up `+Z`, ground `Z = 0`, centreline `X = 0`, wheelbase midpoint `Y = 0`. Exported to glTF Y-up space (nose `+Z`, left `+X`, up `+Y`).
+- **Systems (`SYS-A` to `SYS-F`)**:
+  - `SYS-A`: Frame, swingarm, engine mounts, and footrest brackets
+  - `SYS-B`: Front and rear suspension, yokes, and steering stem
+  - `SYS-C`: Wheels, tyres, discs, calipers, axles, and ABS wheel hardware
+  - `SYS-D`: Engine castings, internals, valvetrain, cooling, intake, exhaust, and final drive
+  - `SYS-E`: Factory bodywork, tank, seat, fenders, windscreen mechanism, and lighting (hidable/ghostable)
+  - `SYS-F`: Controls, handlebars, levers, hydraulics, TFT cluster, pedals, side stand, and sensors
+- **Assembly & Component Codes**:
+  - Assembly empty: `SYS-X_NN_slug` (e.g. `SYS-D_05_clutch_cover`) at its true kinematic pivot.
+  - Component mesh: `SYS-X_NN-MM_slug` (e.g. `SYS-D_05-08_bolt_m6x25_01`), parented to its assembly empty with `explode_dir` along its installation/thread axis and staged `explode_dist` (fasteners pull clear of bosses before covers/housings lift off gaskets and dowels).
 
-1. Write or adjust the script that builds the part.
-2. Render it headless from the same angle as a reference photo.
-3. Compare the render with the photo, then go back to step 1 until they match.
+---
 
-**What to expect from each kind of part:**
+## 4. Phased Engineering Roadmap (36 Kawasaki Fiche Diagrams)
 
-| Part type | Examples | Expected accuracy |
-| --- | --- | --- |
-| Precise mechanical parts | Wheels, tyres and tread, brake discs, calipers, sprockets, chain, springs, fasteners, radiator core, frame and swingarm tubes, exhaust pipes, engine internals | Very high. These are defined by dimensions. |
-| Cast or machined housings | Engine cases, covers, fork legs, shock body, brackets | High, after several compare rounds |
-| Smooth, flowing bodywork | Fuel tank, front fairing, headlight cowl, side panels, seat, mudguards, screen | Close to the real bike, but not exact. This is the known weak spot of scripted modelling. |
+### Phase 1 — Engineering Viewer, 100× Optical Zoom, Threaded ISO/JIS Hardware & Flagship Assemblies *(In Progress)*
+- [x] Consolidate sourced multi-market KLE650 specifications (`references/SPECS.md`, `references/dimensions.json`) and owner's-manual torques (`web/src/data/service.json`).
+- [ ] Strip consumer configurator (`configurator.js`, `configurator.json`, colourways, INR pricing) and generic `SYS-G` touring luggage (`accessories.py`).
+- [ ] Unlock `100×+` macro zoom (`minDistance = 0.018 m`, dynamic `camera.near` down to `0.5 mm`, macro `frame()`, adaptive leader-line dashes, tamed bloom, live magnification readout `1×`–`250×`, `1× / 10× / 50× / 100×` quick-zoom presets, physical `mm` scale bar, bodywork hide/ghost toggle, fastener highlight/filter, collapsible dyno telemetry).
+- [ ] Switch `gltf-transform` mesh quantization to 16-bit (`--quantize-position 16`) and update `tools/validate-glb.mjs`.
+- [ ] Build 100×-grade `kv650/hardware.py` (helical ISO metric threads, 30°-chamfered JIS hex/flange bolts & nuts, 6-flat Allen sockets, JIS cross screws, cross-drilled banjo bolts, hollow bleed nipples, lugged circlips, dowel pins, multi-race ball & needle bearings).
+- [ ] Upgrade all 11 front-end assemblies (`SYS-B` Showa SFF forks & yokes; `SYS-C` front wheel, 300 mm floating petal discs, Nissin 2-piston calipers) with 100× threaded fasteners, hollow bleed/banjo hardware, and multi-race `6004` bearings.
+- [ ] Rebuild **Engine Covers (`E1431`)** — `SYS-D_05` Clutch Cover Assembly, `SYS-D_06` Generator Cover Assembly, and `SYS-D_07` Front Sprocket & Shift Cover Assembly — complete with machined bolt bosses, perimeter gaskets (`11061`, `11061A`, `11061B`), alignment dowel pins (`92043`, `610`), needle bearings (`92046`), oil seals (`92049`), sight glass (`52005`), threaded oil filler & timing plugs with O-rings, gear sensor, brackets, and every `M6` JIS flange bolt exploding along its thread axis.
 
-## Conventions
+### Phase 2 — Multi-View Reference Calibration (`references/views.json`)
+- Calibrate orthographic/perspective camera matches for the 2026/2027 left-side, right-side, front, rear, and 3/4 studio photos in `references/photos/` so every part is verified simultaneously across elevation, plan, and width.
 
-- **Units and axes:** metres at 1:1 scale, exported with glTF's Y-up axis.
-- **Naming:** every mesh is named after its BOM code, for example `SYS-B_07_rear_shock`. The BOM, explode views and animations all find parts by these names.
-- **Pivots:** each part's origin sits on its real rotation axis (wheel axles, fork tubes, steering head, crank, cams). Animation then needs no offsets.
-- **Explode data:** explode directions and distances are stored as custom properties on each mesh.
-- **Variants:** screen heights, panniers, top case, crash guards and fog lamps are separate meshes the app can toggle.
-- **Reference photos:** they stay on the local machine. They are never committed to this public repo and never used as textures.
+### Phase 3 — Rolling Chassis Completion (`SYS-C` Rear, `SYS-B` Rear Shock, `SYS-A` Frame & Footrests)
+- **Wheels, Rear Brake & Axles** (`fiche 312014, 312015, 312018, 312019`): Front axle + axle bolt; rear cast 6-spoke wheel, `6204` + `6205` bearings, spacer collar, rubber cush-drive dampers, sprocket coupling + `6205` bearing + grease seal + 5 studs & locknuts, 250 mm petal disc + 5 socket bolts, Bosch ABS tone rings (front & rear) + wheel-speed sensors & M6 bolts, Nissin single-piston rear caliper assembly on sliding pin bracket, rear axle + washer + castle nut + cotter pin.
+- **Rear Shock (`F2151`, `kaw_diagram_rear_shock.gif`)**: Direct-mount offset laydown damper body, chromed rod, bump stop, coil spring, spring seats, stepped/threaded preload collar, hydraulic remote preload cylinder + bracket + hose + banjo fittings + upper/lower M10 mounting bolts & nuts.
+- **Frame, Swingarm & Footrests (`F2120, F2141, F2160`)**: Double-pipe diamond steel frame with welded gussets and threaded bosses, rubber engine-mount dampers + collars + M10 through-bolts/nuts (`frame_fittings.gif`), asymmetric twin-tube swingarm + `20 × 300 mm` pivot shaft + needle & ball bearings + sleeves + chain slider screws + chain adjuster blocks/bolts/locknuts, cast aluminium rider/pillion footrest & heel-guard plates (`footrests.gif`) with folding pegs, bank angle sensors, pins, torsion springs, and circlips.
 
-## Phases
+### Phase 4 — Engine Castings, Internals, Cooling, Intake & Exhaust (`SYS-D`)
+- **Crankcase, Oil Pan, Cylinder & Head (`E1411, E1434, E1120, E1111, E1112`)**: Upper/lower crankcase halves with perimeter M6/M8 bolts, oil pan + 12 M6 flange bolts + `M12` drain plug & crush washer + spin-on oil filter + relief valve, twin-bore cylinder block + dowels + base gasket, DOHC 8-valve head + head gasket + exhaust studs + spark plugs (`NGK CR9EIA-9`) + thermostat housing, magnesium/aluminium head cover + rubber gasket + 6 shouldered cover bolts & seal washers + reed-valve suction covers & screws.
+- **Rotating & Reciprocating Internals (`E1321, E1230, E1210, E1350, E1361, E1323`)**: 180° crankshaft with split con-rod big-end caps & bolts + plain bearing shells, pistons + rings + gudgeon pins + wire circlips, gear-driven balancer shaft, `34T` intake/exhaust cam sprockets (bolted to cams) + silent cam chain + hydraulic tensioner + 3 chain guides & pivot bolts, 8 valves + dual/single springs + retainers + split collets + shims + bucket tappets, wet clutch (outer housing + 88T primary gear, inner hub, 7 friction + 6 steel plates, pressure plate, 5 coil springs + 5 M6 bolts + release bearing), 6-speed mainshaft & countershaft gears + circlips + thrust washers + shift drum + shift forks & rods, 15T front sprocket (splined washer + locknut) & 46T rear sprocket + 114-link DID 520VM4 chain (pins, rollers, bushes, inner/outer plates).
+- **Cooling, Intake & Exhaust (`312002, air_cleaner, fuel_injection, E1140`)**: Finned aluminium radiator + rubber grommets/collars/bolts + pressure cap, electric fan shroud + motor + 4-blade rotor + M6 bolts, water pump housing/impeller/cover/bolts, moulded hoses + spring/worm clamps, multi-piece airbox + filter element + intake ducts + tapping screws, dual 38 mm Keihin throttle bodies (main & sub-throttle shafts/butterflies/screws, TPS, fuel rail, 2 injectors, insulator clamps), one-piece 2-into-1 stainless headers + port flanges + 4 M8 flange nuts + collector pre-chamber + O2 sensor + brushed muffler heat-shield & M6 button-head screws.
 
-### 0. Reference and dimensions
+### Phase 5 — Controls, Cockpit & Electrics (`SYS-F`)
+- **Handlebar & Hand Controls (`F2310`, `kaw_diagram_handlebar.gif`)**: Corrected handlebar width & bend, 2-piece riser clamps + 4 M8 socket bolts & caps, bar-end weights + M8 countersunk bolts, front brake master cylinder + reservoir cap screws + clamp bolts + pivot bolt/locknut + brake light switch, cable clutch perch + adjuster + pivot bolt, left/right switchgear clamshells + clamping screws, corrected lower mirrors + adapter bolts/locknuts, throttle grip sleeve & cable housing.
+- **Foot Controls, TFT, ABS & Side Stand**: 4.3-inch TFT instrument housing + rear screws + rubber mounts + sub-stay, Bosch 9.1MB ABS hydraulic modulator + bracket + steel/rubber brake lines, gear-shift pedal + tie-rod + LH/RH M6 heim/jam nuts + pinch bolt, rear brake pedal + return spring + rear master cylinder + clevis pin + reservoir & hose, forged side stand + pivot bolt/locknut + dual concentric return springs + rotary safety switch & M6 bolt.
 
-- Collect photos of the bike from the side, front, rear, top and three-quarter angles, plus close-ups of each system.
-- Record the published dimensions (wheelbase, overall length, width and height, seat height, 17-inch wheels) and use them to scale the photos.
-- Use the service manual, if available, for internals, part codes and fastener torques.
-- Decide on branding. The repo is public, so Kawasaki logos and livery need care; plain colorways avoid the issue.
+### Phase 6 — Factory Bodywork, Stays & Fasteners (`SYS-E`, Ghostable / Hidable)
+- **Front End (`cowling_upper, headlight, windscreen, front_fender`)**: Multi-view calibrated Spark Black upper nose cowl + chin beak (`2.5 mm` wall thickness, inner mounting tabs), twin-chamber recessed LED reflector headlight unit + clear polycarbonate lens + aiming screw + mounting screws, 4-position (`80 mm` range) windscreen + sliding rail carrier + release button mechanism + 4 M5 well-nut screws, 2-piece front fender + fork bracket screws + brake-hose guide.
+- **Tank, Shrouds, Seat & Tail (`fuel_tank, cowling_center, cowling_lowers, side_covers, seat, tail, taillight, rear_fender, turn_signals`)**: Sculpted 21 L steel fuel tank (two-tone geometry/material split, front/rear rubber damper mounts, M8 mounting bolts, 7-bolt aircraft-style fuel cap ring, underside fuel pump flange bolts), radiator side shrouds & inner ducts + rubber grommets + push-rivets + M5 JIS shoulder screws, sculpted black lower engine belly cowl + steel brackets, stepped seat + latch striker & base dampers, rear grab-rail/tail cowls, LED taillight, rear fender/licence stay + 4 LED turn signals & internal nuts.
 
-### 1. Blender pipeline
+---
 
-- Install Blender. Ask before downloading it (about 400 MB from blender.org).
-- Set up headless scripting: `blender -b -P script.py`.
-- Write shared helpers for naming, pivots, explode data and materials.
-- Write a reference-camera setup that renders each part at the same angle as its photo.
-- Write a one-command export from Blender to an optimized `.glb`.
+## 5. Budgets & Quality Gates
 
-### 2. Modelling, from most exact to hardest
-
-1. Wheels, tyres and brakes
-2. Frame and swingarm
-3. Front and rear suspension
-4. Engine exterior (cases, covers, cylinder block, head)
-5. Exhaust system
-6. Cooling (radiator, fan, hoses)
-7. Controls and cockpit (bars, levers, TFT housing, mirrors)
-8. Lighting (headlamps, tail lamp, indicators)
-9. Bodywork (tank, fairing, side panels, seat, mudguards, screen)
-10. Accessories (panniers, top case, crash guards, fog lamps)
-11. Engine internals for the cutaway (pistons, rods, crank, cams, valves, throttle bodies, clutch, gearbox)
-
-Mechanical parts come first so the bike's proportions are fixed before the bodywork is fitted around them.
-
-### 3. Materials and textures
-
-- Bake normal and ambient-occlusion maps in Cycles. The M1 Pro's GPU handles this.
-- Generate PBR textures procedurally: brushed rotors, tyre tread, heat-blued headers, sand-cast covers.
-- Use glTF material extensions that Three.js supports:
-  - clearcoat for paint
-  - transmission for the screen and lenses
-  - emissive strength for the LEDs
-- Add metallic paint flake with a small custom shader in Three.js.
-
-### 4. Web viewer foundation
-
-- Use Vite and Three.js. The build step makes the Draco/Meshopt and KTX2 loaders easy.
-- Light the scene with real HDRI environments (Poly Haven, CC0).
-- Post-processing: ACES Filmic tone mapping, contact shadows, ambient occlusion (SSAO/GTAO) and selective bloom.
-
-### 5. Configurator
-
-- Swap colorways by changing materials.
-- Toggle accessories, with kerb mass and INR price read from a data file.
-
-### 6. BOM and drill-down
-
-- Keep the BOM as JSON keyed to mesh names.
-- Build:
-  - click-to-frame camera and spec cards
-  - part isolation
-  - explode views with leader lines
-  - X-ray, ghost and wireframe modes
-
-### 7. Engine cutaway and dyno
-
-- Animate the internals in code from the crank angle (180° phase).
-- Drive these from the dyno state: gearbox, sprockets, chain, rear wheel, fan, TFT, suspension and steering.
-
-### 8. Audio
-
-- Crossfade sampled exhaust loops by RPM. Use licensed samples or a recording of a real bike.
-
-### 9. Optimize, test and deploy
-
-- Compress with gltf-transform (Meshopt or Draco for meshes, KTX2 for textures) and check files with the glTF Validator.
-- Budgets:
-  - about 1–2 M triangles
-  - mostly 2K textures, 4K for paint
-  - first load under about 25 MB
-  - 60 fps on desktop
-- Host on GitHub Pages or Vercel.
-
-## Storing large files
-
-- Commit the Python scripts and the optimized `.glb` files the app loads.
-- Keep `.blend` files, raw textures and renders out of normal Git. GitHub rejects files over 100 MB, so use Git LFS or separate storage if they need keeping. They can be regenerated from the scripts anyway.
-
-## Planned layout
-
-```
-blender/
-  scripts/
-    kv650/      # shared helpers, including export
-    parts/      # one module per system or part group
-references/     # camera matches (photos stay local)
-tools/          # .glb validation
-web/            # Vite + Three.js app
-  public/models/  # optimized .glb files
-  src/data/       # BOM, colorways, accessories, prices
-```
-
-## Risks
-
-- **Bodywork accuracy:** scripted surfaces won't match the real curves exactly. More compare rounds help, but there's a ceiling.
-- **Reference gaps:** internals and hidden brackets may be poorly photographed. The service manual or a simplified design fills the gaps.
-- **Performance:** a fully detailed bike with internals can exceed web budgets. Level-of-detail meshes and loading internals only when needed keep it in check.
+- **Validation (`npm run model:validate`)**: Zero Khronos glTF Validator errors or warnings; every node carries valid `SYS-[A-F]_NN(-MM)_slug` BOM metadata, explicit `pivot_gltf`, and normalized `explode_dir`.
+- **Precision**: 16-bit Meshopt position quantization (`--quantize-position 16`) so `100×` zoom reveals clean metric threads and socket flats.
+- **Performance**: Target `< 1.8 M` triangles across the full screw-complete motorcycle, `< 20 MB` compressed `.glb`, and 60 fps on desktop WebGL with half-resolution GTAO.

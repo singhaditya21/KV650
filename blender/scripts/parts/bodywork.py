@@ -179,7 +179,7 @@ def _front_cowling():
     """Upper cowling (nose): traced side profile, creased sections, headlights on its flanks."""
     nose = pod_poly("front_cowling", NOSE_STATIONS, NOSE_TEMPLATE, samples=6)
     geom.smooth(nose, 28)
-    geom.material(nose, grey())
+    geom.material(nose, accent())
     # Black chin (the beak under the nose).
     chin_st = [(px_y(1060), px_z(430), px_z(470), 0.150), (px_y(1120), px_z(440), px_z(472), 0.110),
                (px_y(1160), px_z(432), px_z(460), 0.060), (px_y(1185), px_z(420), px_z(430), 0.020)]
@@ -221,7 +221,7 @@ def _windscreen():
     geom.smooth(screen, 60)
     parts.register(screen, SYSTEM, 5, "windscreen", "Windscreen", materials.get("screen_tint"),
                    pivot=tuple((bottom + top) / 2), explode_dir=(0, -0.4, 1), explode_dist=0.25,
-                   spec="Height-adjustable (two positions)", assumed="Width and curvature")
+                   spec="Height-adjustable (four positions, 80 mm range)", assumed="Width and curvature")
 
 
 def _headlights():
@@ -233,7 +233,7 @@ def _headlights():
     led = panel("headlight_led_right", [(1010, 360), (1070, 362), (1075, 385), (1015, 390)],
                 lambda y, z: _nose_x(y, z) + 0.0025, thickness=0.002, resolution=0.008, side=-1)
     geom.material(lens, materials.get("lens_clear"))
-    geom.material(led, materials.led("headlight", "#eef4ff", 25.0))
+    geom.material(led, materials.led("headlight", "#eef4ff", 4.2))
     right = geom.join([lens, led], "headlights_right")
     left = mirror_x(right, "headlights_left")
     lights = geom.join([right, left], "headlights")

@@ -164,14 +164,15 @@ _LIBRARY = {
     "brushed_aluminium": dict(color=srgb("#d4d6d8"), metallic=1.0, roughness=0.3, anisotropy=0.7),
     "cast_aluminium": dict(color=srgb("#b9bbbd"), metallic=1.0, roughness=0.55),
     "black_anodised": dict(color=srgb("#1c1c1e"), metallic=1.0, roughness=0.35),
-    # The same finish, kept separate so the configurator can recolour the fork tubes alone.
-    # Roughness differs by 0.01 so the optimiser's dedup doesn't merge it into black_anodised.
     # Fork caps are anodised grey aluminium (fiche: grey LH/RH caps); slide bushes are PTFE-lined.
     "fork_cap_grey": dict(color=srgb("#5d6268"), metallic=1.0, roughness=0.38),
     "slide_bush": dict(color=srgb("#6b5a4a"), metallic=0.6, roughness=0.45),
     "spring_steel": dict(color=srgb("#2c2e31"), metallic=1.0, roughness=0.42),
     "copper_washer": dict(color=srgb("#b87333"), metallic=1.0, roughness=0.35),
+    "brass": dict(color=srgb("#c79c42"), metallic=1.0, roughness=0.28),
     "bearing_steel": dict(color=srgb("#b8bbbf"), metallic=1.0, roughness=0.25),
+    "black_oxide": dict(color=srgb("#25272a"), metallic=0.92, roughness=0.38),
+    "gasket_paper": dict(color=srgb("#3b4b43"), roughness=0.78, specular=0.25),
     "fork_anodised": dict(color=srgb("#1c1c1e"), metallic=1.0, roughness=0.34),
     "stainless_steel": dict(color=srgb("#c8c9cb"), metallic=1.0, roughness=0.22),
     "zinc_steel": dict(color=srgb("#9ea2a6"), metallic=1.0, roughness=0.4),

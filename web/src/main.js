@@ -1,6 +1,5 @@
-// UI wiring: parts list, info card, toolbar.
+// Engineering BOM explorer, 100x macro scale HUD, component inspection card and dyno wiring.
 import { Viewer, CAMERAS } from './viewer.js';
-import { Configurator } from './configurator.js';
 import { EngineAudio } from './audio/engine-audio.js';
 import SERVICE from './data/service.json';
 
@@ -11,57 +10,43 @@ const SYSTEMS = {
   'SYS-D': 'Engine and drivetrain',
   'SYS-E': 'Bodywork and lighting',
   'SYS-F': 'Controls and electrics',
-  'SYS-G': 'Touring accessories',
 };
 
-// Extras shown in the card, in order, with readable labels. Others follow.
+const FASTENER_RE = /\b(bolt|screw|nut|washer|stud|pin|circlip|clip|stopper_ring|banjo|bleed|cotter|dowel|button_\d)/i;
+const SEAL_BEARING_RE = /\b(bearing|seal|o_ring|o-ring|gasket|bush|boot)\b/i;
+
 const LABELS = {
-  spec: 'Spec', materials_list: 'Materials', size_mm: 'Size (W x H x L)', material: 'Material', travel_mm: 'Travel (mm)', bore_mm: 'Bore (mm)', stroke_mm: 'Stroke (mm)',
+  spec: 'Spec', materials_list: 'Materials', size_mm: 'Size (W × H × L)', material: 'Material',
+  components: 'Components', travel_mm: 'Travel (mm)', bore_mm: 'Bore (mm)', stroke_mm: 'Stroke (mm)',
   teeth: 'Teeth', ratios: 'Gear pairs', length_mm: 'Length (mm)', outer_diameter_mm: 'Outer diameter (mm)',
-  components: 'Components', capacity_l: 'Capacity (L)', max_load_kg: 'Max load (kg)', tube_mm: 'Tube diameter (mm)', seat_height_mm: 'Seat height (mm)', note: 'Note',
+  capacity_l: 'Capacity (L)', seat_height_mm: 'Seat height (mm)', torque_note: 'Torque note', note: 'Note',
 };
-// 'name' is added by Three's GLTFLoader (the node's original name) and repeats the code.
-const HIDDEN = new Set(['bom_code', 'system', 'title', 'explode_dir', 'explode_dist', 'assumed', 'name', 'pivot_gltf',
+const HIDDEN = new Set([
+  'bom_code', 'system', 'title', 'explode_dir', 'explode_dist', 'assumed', 'name', 'pivot_gltf',
   'small_end', 'shock_lower_mount', 'slide_axis_gltf', 'lift_axis_gltf', 'rotation_axis', 'steers',
-  'accessory', 'requires', 'level', 'parent']);
+  'level', 'parent', 'spin_axis_gltf', 'fan_rpm', 'switch_on_c', 'switch_off_c',
+]);
 
-// The model URL carries a version so a cached copy is never reused after the model changes:
-// a content hash in builds (see vite.config.js), and a timestamp in development, where the
-// model is rebuilt in place (a 304 there once handed back a stale copy).
 const MODEL_URL = `./models/kv650.glb?v=${import.meta.env.DEV ? Date.now() : __MODEL_VERSION__}`;
 
 const viewer = new Viewer(document.getElementById('viewport'));
-if (import.meta.env.DEV) window.kv650 = viewer;   // console access for checks during development
+if (import.meta.env.DEV) window.kv650 = viewer;
+
 const status = document.getElementById('status');
+const statsEl = document.getElementById('bom-stats');
 const list = document.getElementById('parts');
 const card = document.getElementById('card');
 const search = document.getElementById('search');
+const explodeInput = document.getElementById('explode');
+const explodeModeSelect = document.getElementById('explode-mode');
+const modeSelect = document.getElementById('mode');
+const bodyworkSelect = document.getElementById('bodywork');
+const cutawayInput = document.getElementById('cutaway');
 
-const configurator = new Configurator(viewer, document.getElementById('config'));
+let activeFilter = 'all';
+let allExpanded = false;
 
-// Sidebar tabs: Configure and Parts.
-const tabs = [['tab-config', 'config'], ['tab-parts', 'parts-panel']];
-for (const [tabId] of tabs) {
-  document.getElementById(tabId).addEventListener('click', () => {
-    for (const [t, panel] of tabs) {
-      document.getElementById(t).setAttribute('aria-selected', String(t === tabId));
-      document.getElementById(panel).hidden = t !== tabId;
-    }
-  });
-}
-
-// Unfitted accessories drop out of the parts list.
-viewer.on('fitted', (fitted) => {
-  for (const b of list.querySelectorAll('button[data-code^="SYS-G"]')) b.classList.toggle('unfitted', !fitted.has(b.dataset.code));
-  for (const d of list.querySelectorAll('details')) {
-    const items = [...d.querySelectorAll('button')];
-    const shown = items.filter((b) => !b.classList.contains('unfitted')).length;
-    d.classList.toggle('unfitted', items.length > 0 && shown === 0);
-    const count = d.querySelector('.count');
-    if (count) count.textContent = shown;
-  }
-});
-
+// Camera preset buttons.
 const cams = document.getElementById('cameras');
 for (const name of Object.keys(CAMERAS)) {
   const b = document.createElement('button');
@@ -70,23 +55,70 @@ for (const name of Object.keys(CAMERAS)) {
   b.addEventListener('click', () => viewer.view(name));
   cams.appendChild(b);
 }
-document.getElementById('explode').addEventListener('input', (e) => viewer.setExplode(Number(e.target.value)));
-document.getElementById('cutaway').addEventListener('change', (e) => viewer.setCutaway(e.target.checked));
+
+// Quick optical magnification buttons (1x, 10x, 50x, 100x).
+const zoomButtons = [...document.querySelectorAll('#scale-hud [data-zoom]')];
+for (const b of zoomButtons) {
+  b.addEventListener('click', () => viewer.zoomTo(Number(b.dataset.zoom)));
+}
+
+explodeInput.addEventListener('input', (e) => {
+  viewer.setExplode(Number(e.target.value));
+  syncHash();
+});
+explodeModeSelect.addEventListener('change', (e) => {
+  viewer.setExplodeMode(e.target.value);
+  syncHash();
+});
+cutawayInput.addEventListener('change', (e) => {
+  viewer.setCutaway(e.target.checked);
+  syncHash();
+});
 document.getElementById('ao').addEventListener('change', (e) => viewer.setAO(e.target.checked));
-document.getElementById('mode').addEventListener('change', (e) => viewer.setMode(e.target.value));
-document.getElementById('explode-mode').addEventListener('change', (e) => viewer.setExplodeMode(e.target.value));
+modeSelect.addEventListener('change', (e) => {
+  viewer.setMode(e.target.value);
+  syncHash();
+});
+bodyworkSelect.addEventListener('change', (e) => {
+  viewer.setBodywork(e.target.value);
+  syncHash();
+});
+
 viewer.on('isolate', (on) => {
   const b = card.querySelector('[data-act="isolate"]');
   if (b) b.setAttribute('aria-pressed', String(on));
 });
+
+function explodeSelectedAssembly() {
+  const asm = viewer.selectedAssembly();
+  if (!asm) return;
+  explodeModeSelect.value = 'assembly';
+  viewer.setExplodeMode('assembly');
+  if ((viewer.explodeT || 0) < 0.25) {
+    explodeInput.value = '0.85';
+    viewer.setExplode(0.85);
+  }
+  viewer.frame(viewer.parts.get(asm).object);
+  syncHash();
+}
+
 window.addEventListener('keydown', (e) => {
   if (e.target.closest('input, select, textarea')) return;
   if (e.key === 'Escape') viewer.select(null);
   else if (e.key === 'f' || e.key === 'F') viewer.frameSelected();
+  else if (e.key === 'z' || e.key === 'Z') viewer.zoomTo(100);
+  else if (e.key === 'e' || e.key === 'E') explodeSelectedAssembly();
   else if (e.key === 'i' || e.key === 'I') viewer.setIsolate(!viewer.isolated);
+  else if (e.key === 'b' || e.key === 'B') {
+    const order = ['shown', 'ghosted', 'hidden'];
+    const next = order[(order.indexOf(bodyworkSelect.value) + 1) % order.length];
+    bodyworkSelect.value = next;
+    viewer.setBodywork(next);
+    syncHash();
+  }
 });
 
-// Dyno panel: drives the rig's state. Ranges follow the spec sheet (travel, steering lock).
+// Kinematics & dyno panel.
 const gearsEl = document.getElementById('gears');
 const gearButtons = ['N', 1, 2, 3, 4, 5, 6].map((g) => {
   const b = document.createElement('button');
@@ -101,6 +133,7 @@ const gearButtons = ['N', 1, 2, 3, 4, 5, 6].map((g) => {
   gearsEl.appendChild(b);
   return b;
 });
+
 const runBtn = document.getElementById('run');
 const audio = new EngineAudio();
 if (import.meta.env.DEV) window.kv650audio = audio;
@@ -109,7 +142,6 @@ runBtn.addEventListener('click', async () => {
   const st = viewer.rig.state;
   st.running = !st.running;
   runBtn.setAttribute('aria-pressed', String(st.running));
-  // The click is the user gesture browsers need before they allow sound.
   if (st.running) {
     try {
       await audio.start();
@@ -126,27 +158,50 @@ bind('front', (v) => { viewer.rig.state.front = v / 1000; });
 bind('rear', (v) => { viewer.rig.state.rear = v / 1000; });
 bind('steer', (v) => { viewer.rig.state.steer = v; });
 document.getElementById('slowmo').addEventListener('change', (e) => viewer.rig && (viewer.rig.state.timeScale = Number(e.target.value)));
+
 const rpmOut = document.getElementById('rpm-out');
 const gearOut = document.getElementById('gear-out');
 const kmhOut = document.getElementById('kmh-out');
 const tempOut = document.getElementById('temp-out');
 const fanOut = document.getElementById('fan-out');
+const dynoMini = document.getElementById('dyno-mini');
+const zoomOut = document.getElementById('zoom-out');
+const fovOut = document.getElementById('fov-out');
+const scaleBar = document.getElementById('scale-bar');
+const scaleLabel = document.getElementById('scale-label');
 const RUN_LABELS = { off: 'Start engine', cranking: 'Starting…', running: 'Stop engine', stopping: 'Start engine' };
-viewer.onTick = (r) => {
+
+viewer.onTick = (r, zm) => {
   audio.update(viewer.rig.engine, r.kmh, viewer.rig.cooling.fanSpeed);
   runBtn.textContent = RUN_LABELS[r.mode];
-  rpmOut.textContent = Math.round(r.rpm / 10) * 10;
-  gearOut.textContent = r.gear || 'N';
-  kmhOut.textContent = Math.round(r.kmh);
+  const rpmRound = Math.round(r.rpm / 10) * 10;
+  const gearText = r.gear || 'N';
+  const kmhRound = Math.round(r.kmh);
+  rpmOut.textContent = rpmRound;
+  gearOut.textContent = gearText;
+  kmhOut.textContent = kmhRound;
   tempOut.textContent = Math.round(r.coolant);
   tempOut.classList.toggle('hot', r.coolant >= 110);
   fanOut.hidden = !r.fanOn;
+  dynoMini.textContent = `${rpmRound} rpm · ${gearText} · ${kmhRound} km/h`;
+
+  if (zm) {
+    zoomOut.textContent = `${zm.zoom >= 10 ? zm.zoom.toFixed(0) : zm.zoom.toFixed(1)}×`;
+    fovOut.textContent = zm.fovWidthMm >= 1000
+      ? `FOV ${(zm.fovWidthMm / 1000).toFixed(2)} m`
+      : `FOV ${zm.fovWidthMm >= 100 ? Math.round(zm.fovWidthMm) : zm.fovWidthMm.toFixed(1)} mm`;
+    scaleBar.style.width = `${zm.barPx}px`;
+    scaleLabel.textContent = zm.barMm >= 1000 ? `${zm.barMm / 1000} m` : `${zm.barMm} mm`;
+    for (const b of zoomButtons) {
+      const target = Number(b.dataset.zoom);
+      b.setAttribute('aria-pressed', String(Math.abs(zm.zoom - target) / target < 0.14));
+    }
+  }
 };
 
-// 'paint_versys_grey, black_anodised' -> 'Versys grey paint, Black anodised'
-function prettyMaterials(list) {
-  return list.split(', ').map((m) => {
-    let t = m.replace(/^paint_(.+)$/, '$1 paint').replace(/^led_(.+)$/, '$1 LED').replace(/_/g, ' ');
+function prettyMaterials(matList) {
+  return matList.split(', ').map((m) => {
+    const t = m.replace(/^paint_(.+)$/, '$1 paint').replace(/^led_(.+)$/, '$1 LED').replace(/_/g, ' ');
     return t.charAt(0).toUpperCase() + t.slice(1);
   }).join(', ');
 }
@@ -159,28 +214,27 @@ function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
-// Tightening torques and service notes from data/service.json, each tagged with its source:
-// Kawasaki's owner's manual, or a third-party schedule.
-function serviceHtml(code) {
-  const svc = SERVICE.parts[code];
+function serviceHtml(code, parentCode) {
+  const svc = SERVICE.parts[code] || (parentCode ? SERVICE.parts[parentCode] : null);
   if (!svc) return '';
+  const inherited = !SERVICE.parts[code] && parentCode;
   const tag = (e) => {
     const src = SERVICE.sources[e.src];
     const href = e.url || src.url;
-    const label = src.kind === 'manual' ? 'Manual' : 'Schedule';
+    const lbl = src.kind === 'manual' ? 'Manual' : 'Schedule';
     return `<a class="src src-${src.kind}" href="${escapeHtml(href || '#')}" target="_blank" rel="noopener"
-      title="${escapeHtml(src.label)}">${label}</a>`;
+      title="${escapeHtml(src.label)}">${lbl}</a>`;
   };
   let html = '';
   if (svc.torques?.length) {
-    html += `<h3>Tightening torques</h3><table class="torques">${svc.torques.map((t) => `<tr>
+    html += `<h3>Tightening torques${inherited ? ' (assembly)' : ''}</h3><table class="torques">${svc.torques.map((t) => `<tr>
       <td>${escapeHtml(t.fastener)}</td><td class="nm">${t.nm} N·m</td><td>${tag(t)}</td></tr>`).join('')}</table>`;
   }
   if (svc.service?.length) {
-    html += `<h3>Service</h3><ul class="service">${svc.service.map((e) => `<li>${escapeHtml(e.text)} ${tag(e)}</li>`).join('')}</ul>`;
+    html += `<h3>Service${inherited ? ' (assembly)' : ''}</h3><ul class="service">${svc.service.map((e) => `<li>${escapeHtml(e.text)} ${tag(e)}</li>`).join('')}</ul>`;
   }
   return `<section class="svc">${html}<p class="svc-note">Manual: Kawasaki owner's manual (2014/2015).
-    Schedule: third-party, from the 2021 manual. Check the manual for your model year.</p></section>`;
+    Schedule: third-party, from the 2021 manual. Verify against the KLE650 service manual.</p></section>`;
 }
 
 function showCard(x) {
@@ -194,8 +248,9 @@ function showCard(x) {
     .sort((a, b) => rank(a) - rank(b))
     .map((k) => `<dt>${escapeHtml(label(k))}</dt><dd>${escapeHtml(k === 'materials_list' ? prettyMaterials(x[k]) : x[k])}</dd>`)
     .join('');
-  const assumed = x.assumed ? `<dl class="assumed"><dt>Estimated</dt><dd>${escapeHtml(x.assumed)}</dd></dl>` : '';
-  const service = serviceHtml(x.bom_code);
+  const assumed = x.assumed ? `<dl class="assumed"><dt>Reference note</dt><dd>${escapeHtml(x.assumed)}</dd></dl>` : '';
+  const service = serviceHtml(x.bom_code, x.parent);
+  const hasAsm = !!viewer.selectedAssembly();
   card.innerHTML = `<button class="close" type="button" aria-label="Close">×</button>
     <h2>${escapeHtml(x.title)}</h2>
     <div class="code">${escapeHtml(x.bom_code)} · ${escapeHtml(SYSTEMS[x.system] || x.system)}${x.parent
@@ -203,94 +258,243 @@ function showCard(x) {
     <dl>${rows}</dl>${assumed}${service}
     <div class="actions">
       <button type="button" data-act="frame">Frame</button>
+      <button type="button" data-act="zoom100">100× Macro</button>
+      ${hasAsm ? '<button type="button" data-act="explode-asm">Explode asm</button>' : ''}
       <button type="button" data-act="isolate" aria-pressed="${viewer.isolated ? 'true' : 'false'}">Isolate 360°</button>
     </div>
-    <div class="keys">Esc clears · F frames · I isolates</div>`;
+    <div class="keys">Esc clears · F frames · Z 100× · E explodes asm · I isolates · B bodywork</div>`;
   card.querySelector('.close').addEventListener('click', () => viewer.select(null));
-  card.querySelector('.crumb')?.addEventListener('click', (e) => { e.preventDefault(); viewer.select(e.target.dataset.code); });
+  card.querySelector('.crumb')?.addEventListener('click', (e) => {
+    e.preventDefault();
+    viewer.select(e.target.dataset.code, { frame: true });
+  });
   card.querySelector('[data-act="frame"]').addEventListener('click', () => viewer.frameSelected());
+  card.querySelector('[data-act="zoom100"]').addEventListener('click', () => viewer.zoomTo(100));
+  card.querySelector('[data-act="explode-asm"]')?.addEventListener('click', () => explodeSelectedAssembly());
   card.querySelector('[data-act="isolate"]').addEventListener('click', () => viewer.setIsolate(!viewer.isolated));
   card.hidden = false;
 }
 
-function partButton(code, title, depth) {
+function classifyPart(code, title, isAsm) {
+  const hay = `${code} ${title}`;
+  return {
+    isAsm,
+    isFastener: FASTENER_RE.test(hay),
+    isSeal: SEAL_BEARING_RE.test(hay),
+  };
+}
+
+function partButton(code, title, depth, isAsm = false, childCount = 0) {
   const b = document.createElement('button');
   b.type = 'button';
+  b.className = 'part-btn';
+  if (depth) b.classList.add('component');
+  if (isAsm) b.classList.add('asm-btn');
   b.dataset.code = code;
   b.dataset.search = `${code} ${title}`.toLowerCase();
-  b.textContent = title;
-  if (depth) b.classList.add('component');
+  const tags = classifyPart(code, title, isAsm);
+  if (tags.isAsm) b.dataset.asm = '1';
+  if (tags.isFastener) b.dataset.fastener = '1';
+  if (tags.isSeal) b.dataset.seal = '1';
+  b.innerHTML = `<span class="ptitle">${escapeHtml(title)}</span>${childCount ? `<span class="count">${childCount}</span>` : ''}`;
   b.addEventListener('click', () => viewer.select(code, { frame: true }));
   return b;
 }
 
-// Parts tree: system > part, and assembly > components (collapsed until opened or selected).
+function setAssemblyExpanded(group, open) {
+  group.classList.toggle('open', open);
+  const toggle = group.querySelector('.asm-toggle');
+  const kids = group.querySelector('.asm-children');
+  if (toggle) {
+    toggle.setAttribute('aria-expanded', String(open));
+    toggle.textContent = open ? '▾' : '▸';
+  }
+  if (kids) kids.hidden = !open;
+}
+
+// Accessible BOM tree without nested <button> inside <summary>.
 function buildList(parts) {
   const bySystem = new Map();
+  let asmCount = 0;
+  let compCount = 0;
+  let fastenerCount = 0;
   for (const [code, p] of parts) {
-    if (p.parentCode) continue;
+    if (FASTENER_RE.test(`${code} ${p.extras.title}`)) fastenerCount++;
+    if (p.parentCode) {
+      compCount++;
+      continue;
+    }
+    if (p.children.length) asmCount++;
     if (!bySystem.has(p.system)) bySystem.set(p.system, []);
     bySystem.get(p.system).push(code);
   }
+  statsEl.textContent = `${parts.size} BOM items · ${asmCount} assemblies · ${compCount} sub-components · ${fastenerCount} fasteners`;
+
   list.innerHTML = '';
   for (const sys of Object.keys(SYSTEMS)) {
     const codes = (bySystem.get(sys) || []).sort();
     if (!codes.length) continue;
     const det = document.createElement('details');
+    det.className = 'sys-group';
     det.open = true;
-    det.innerHTML = `<summary>${escapeHtml(SYSTEMS[sys])} <span class="count">${codes.length}</span></summary>`;
+    const totalInSys = [...parts.values()].filter((p) => p.system === sys && (p.children.length === 0)).length;
+    det.innerHTML = `<summary><span>${escapeHtml(sys)} · ${escapeHtml(SYSTEMS[sys])}</span><span class="count">${totalInSys}</span></summary>`;
     for (const code of codes) {
       const p = parts.get(code);
       if (!p.children.length) {
         det.appendChild(partButton(code, p.extras.title, 0));
         continue;
       }
-      const asm = document.createElement('details');
-      asm.className = 'asm';
-      const sum = document.createElement('summary');
-      const b = partButton(code, p.extras.title, 0);
-      b.insertAdjacentHTML('beforeend', ` <span class="count">${p.children.length}</span>`);
-      sum.appendChild(b);
-      asm.appendChild(sum);
-      for (const c of p.children) asm.appendChild(partButton(c, parts.get(c).extras.title, 1));
-      det.appendChild(asm);
+      const group = document.createElement('div');
+      group.className = 'asm-group';
+      group.dataset.asmCode = code;
+
+      const row = document.createElement('div');
+      row.className = 'asm-row';
+
+      const toggle = document.createElement('button');
+      toggle.type = 'button';
+      toggle.className = 'asm-toggle';
+      toggle.setAttribute('aria-expanded', 'false');
+      toggle.setAttribute('aria-label', `Expand ${p.extras.title}`);
+      toggle.textContent = '▸';
+
+      const selectBtn = partButton(code, p.extras.title, 0, true, p.children.length);
+      row.append(toggle, selectBtn);
+
+      const kids = document.createElement('div');
+      kids.className = 'asm-children';
+      kids.hidden = true;
+      for (const child of p.children.sort()) {
+        kids.appendChild(partButton(child, parts.get(child).extras.title, 1));
+      }
+
+      toggle.addEventListener('click', () => setAssemblyExpanded(group, !group.classList.contains('open')));
+      group.append(row, kids);
+      det.appendChild(group);
     }
     list.appendChild(det);
   }
 }
 
-search.addEventListener('input', () => {
+function applyFilter() {
   const q = search.value.trim().toLowerCase();
-  for (const b of list.querySelectorAll('button')) b.hidden = q && !b.dataset.search.includes(q);
-  // Inner assemblies first, so a match inside one keeps its whole branch visible and open.
-  for (const d of [...list.querySelectorAll('details')].reverse()) {
-    const any = [...d.querySelectorAll('button')].some((b) => !b.hidden);
-    d.hidden = !any;
-    if (any && q && d.classList.contains('asm')) {
-      d.open = true;
-      d.querySelector('summary button').hidden = false;
+  const matchBtn = (b) => {
+    if (q && !b.dataset.search.includes(q)) return false;
+    if (activeFilter === 'assemblies') return b.dataset.asm === '1';
+    if (activeFilter === 'fasteners') return b.dataset.fastener === '1';
+    if (activeFilter === 'seals') return b.dataset.seal === '1';
+    return true;
+  };
+
+  for (const b of list.querySelectorAll('.part-btn')) {
+    b.hidden = !matchBtn(b);
+  }
+  for (const group of list.querySelectorAll('.asm-group')) {
+    const headBtn = group.querySelector('.asm-row > .part-btn');
+    const childBtns = [...group.querySelectorAll('.asm-children > .part-btn')];
+    const anyChild = childBtns.some((b) => !b.hidden);
+    if (anyChild) {
+      headBtn.hidden = false;
+      if (q || activeFilter === 'fasteners' || activeFilter === 'seals') setAssemblyExpanded(group, true);
+    } else if (!q && activeFilter === 'all' && !allExpanded) {
+      // Keep user's manual expand state when clearing filters unless nothing matched.
+    }
+    group.hidden = headBtn.hidden && !anyChild;
+  }
+  for (const sys of list.querySelectorAll('details.sys-group')) {
+    const anyVisible = [...sys.querySelectorAll('.part-btn')].some((b) => !b.hidden);
+    sys.hidden = !anyVisible;
+  }
+}
+
+search.addEventListener('input', applyFilter);
+
+for (const b of document.querySelectorAll('#filters [data-filter]')) {
+  b.addEventListener('click', () => {
+    activeFilter = b.dataset.filter;
+    for (const x of document.querySelectorAll('#filters [data-filter]')) {
+      x.setAttribute('aria-pressed', String(x === b));
+    }
+    applyFilter();
+  });
+}
+
+const expandAllBtn = document.getElementById('expand-all');
+expandAllBtn.addEventListener('click', () => {
+  allExpanded = !allExpanded;
+  expandAllBtn.textContent = allExpanded ? 'Collapse all' : 'Expand all';
+  for (const group of list.querySelectorAll('.asm-group')) setAssemblyExpanded(group, allExpanded);
+});
+
+function syncHash() {
+  const q = new URLSearchParams();
+  if (viewer.selected) q.set('part', viewer.selected);
+  if ((viewer.explodeT || 0) > 0.005) q.set('exp', Number(viewer.explodeT).toFixed(2));
+  if (explodeModeSelect.value !== 'all') q.set('em', explodeModeSelect.value);
+  if (modeSelect.value !== 'solid') q.set('mode', modeSelect.value);
+  if (bodyworkSelect.value !== 'shown') q.set('bw', bodyworkSelect.value);
+  if (cutawayInput.checked) q.set('cut', '1');
+  const s = q.toString();
+  history.replaceState(null, '', s ? `#${s}` : location.pathname + location.search);
+}
+
+function restoreHash() {
+  if (!location.hash.startsWith('#')) return;
+  const q = new URLSearchParams(location.hash.slice(1));
+  if (q.get('mode')) {
+    modeSelect.value = q.get('mode');
+    viewer.setMode(modeSelect.value);
+  }
+  if (q.get('bw')) {
+    bodyworkSelect.value = q.get('bw');
+    viewer.setBodywork(bodyworkSelect.value);
+  }
+  if (q.get('cut') === '1') {
+    cutawayInput.checked = true;
+    viewer.setCutaway(true);
+  }
+  if (q.get('em')) {
+    explodeModeSelect.value = q.get('em');
+    viewer.setExplodeMode(explodeModeSelect.value);
+  }
+  if (q.get('exp')) {
+    const t = Math.min(1, Math.max(0, Number(q.get('exp')) || 0));
+    explodeInput.value = String(t);
+    viewer.setExplode(t);
+  }
+  if (q.get('part') && viewer.parts.has(q.get('part'))) {
+    viewer.select(q.get('part'), { frame: true });
+  }
+  if (q.get('zoom')) {
+    const z = Number(q.get('zoom'));
+    if (z > 0) setTimeout(() => viewer.zoomTo(z), 50);
+  }
+}
+
+viewer.on('select', (extras) => {
+  showCard(extras);
+  for (const b of list.querySelectorAll('.part-btn')) {
+    const on = extras && b.dataset.code === extras.bom_code;
+    b.setAttribute('aria-current', on ? 'true' : 'false');
+    if (on) {
+      const grp = b.closest('.asm-group');
+      if (grp && b.classList.contains('component')) setAssemblyExpanded(grp, true);
+      b.scrollIntoView({ block: 'nearest' });
     }
   }
+  syncHash();
 });
 
-viewer.on('select', (x) => {
-  showCard(x);
-  for (const b of list.querySelectorAll('button')) {
-    const on = !!x && b.dataset.code === x.bom_code;
-    b.setAttribute('aria-current', String(on));
-    if (on && x.parent) b.closest('details.asm').open = true;
-    if (on && !document.getElementById('parts-panel').hidden) b.scrollIntoView({ block: 'nearest' });
-  }
-});
-
-viewer
-  .load(MODEL_URL, (f) => { status.textContent = `Loading model… ${Math.round(f * 100)}%`; })
-  .then((parts) => {
-    buildList(parts);
-    configurator.attach();
-    status.textContent = `${parts.size} parts`;
-  })
-  .catch((err) => {
-    status.textContent = `Couldn't load the model: ${err.message}`;
-    console.error(err);
+try {
+  const parts = await viewer.load(MODEL_URL, (p) => {
+    status.textContent = p ? `Loading model… ${Math.round(p * 100)}%` : 'Loading model…';
   });
+  buildList(parts);
+  restoreHash();
+  status.textContent = '';
+  status.hidden = true;
+} catch (err) {
+  status.textContent = `Could not load ${MODEL_URL}: ${err.message}`;
+  console.error(err);
+}

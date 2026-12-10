@@ -3,8 +3,8 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>KV650 Visualizer</title>
-    <meta name="description" content="An unofficial 3D configurator and engineering visualizer for the Kawasaki Versys 650, modelled from scratch in Blender and rendered with Three.js." />
+    <title>KV650 — KLE650 3D Engineering BOM &amp; Teardown</title>
+    <meta name="description" content="100x screw-level 3D mechanical engineering teardown, hierarchical bill of materials and kinematics analyzer for the Kawasaki Versys 650 (KLE650)." />
     <meta name="theme-color" content="#2f7d4f" />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232f7d4f'/%3E%3Ccircle cx='9' cy='20' r='5' fill='none' stroke='white' stroke-width='2.4'/%3E%3Ccircle cx='23' cy='20' r='5' fill='none' stroke='white' stroke-width='2.4'/%3E%3Cpath d='M9 20 14 12h6l3 8' fill='none' stroke='white' stroke-width='2.4' stroke-linejoin='round'/%3E%3C/svg%3E" />
     <link rel="stylesheet" href="./src/style.css" />
@@ -13,27 +13,87 @@
     <div id="app">
       <aside id="sidebar">
         <header>
-          <h1>KV650</h1>
-          <p class="sub">Versys 650 configurator and engineering visualizer</p>
+          <div class="title-row">
+            <h1>KV650</h1>
+            <span class="badge">KLE650 CAD / BOM</span>
+          </div>
+          <p class="sub">649 cc parallel-twin engineering teardown &amp; kinematics</p>
+          <div id="bom-stats" class="stats-strip" aria-live="polite">Loading BOM…</div>
         </header>
-        <div id="tabs" role="tablist" aria-label="Sidebar">
-          <button type="button" role="tab" id="tab-config" aria-controls="config" aria-selected="true">Configure</button>
-          <button type="button" role="tab" id="tab-parts" aria-controls="parts-panel" aria-selected="false">Parts</button>
-        </div>
-        <section id="config" role="tabpanel" aria-labelledby="tab-config"></section>
-        <div id="parts-panel" role="tabpanel" aria-labelledby="tab-parts" hidden>
-          <input id="search" type="search" placeholder="Search parts" autocomplete="off" />
-          <nav id="parts" aria-label="Parts"></nav>
+        <div id="parts-panel">
+          <input id="search" type="search" placeholder="Search BOM code, M6 bolt, 6004, gasket…" autocomplete="off" />
+          <div id="filters" class="filter-bar" role="toolbar" aria-label="Component filter">
+            <button type="button" data-filter="all" aria-pressed="true">All</button>
+            <button type="button" data-filter="assemblies" aria-pressed="false">Assemblies</button>
+            <button type="button" data-filter="fasteners" aria-pressed="false">Fasteners</button>
+            <button type="button" data-filter="seals" aria-pressed="false">Bearings &amp; Seals</button>
+            <button type="button" id="expand-all" title="Expand or collapse all assemblies">Expand all</button>
+          </div>
+          <nav id="parts" aria-label="Engineering Bill of Materials"></nav>
         </div>
         <footer id="about">
-          Unofficial personal project, not affiliated with or endorsed by Kawasaki. Specs and prices are reference
-          values to check against official sources.
+          Unofficial engineering reference model, not affiliated with Kawasaki. Verify fastener torques and clearances
+          against an official KLE650 service manual.
           <a href="https://github.com/singhaditya21/KV650" target="_blank" rel="noopener">Source on GitHub</a>
         </footer>
       </aside>
       <main id="stage">
         <div id="viewport"></div>
-        <div id="toolbar" role="toolbar" aria-label="View">
+
+        <div id="scale-hud" aria-label="Optical magnification and physical scale">
+          <div class="zoom-top">
+            <strong id="zoom-out">1.0×</strong>
+            <span id="fov-out">FOV 2750 mm</span>
+          </div>
+          <div class="zoom-presets" role="group" aria-label="Quick magnification">
+            <button type="button" data-zoom="1">1×</button>
+            <button type="button" data-zoom="10">10×</button>
+            <button type="button" data-zoom="50">50×</button>
+            <button type="button" data-zoom="100">100×</button>
+          </div>
+          <div class="scale-row">
+            <div id="scale-bar" class="scale-bar" style="width: 80px"></div>
+            <span id="scale-label">500 mm</span>
+          </div>
+        </div>
+
+        <details id="dyno" open>
+          <summary>
+            <span>Kinematics &amp; Dyno</span>
+            <span id="dyno-mini">1200 rpm · N · 0 km/h</span>
+          </summary>
+          <div class="dyno-body">
+            <div class="readouts">
+              <div><span id="rpm-out">1200</span><small>rpm</small></div>
+              <div><span id="gear-out">N</span><small>gear</small></div>
+              <div><span id="kmh-out">0</span><small>km/h</small></div>
+              <div title="Coolant temperature. Warm-up runs about 6x faster than a real engine.">
+                <span id="temp-out">30</span><small>coolant °C <b id="fan-out" hidden>FAN</b></small></div>
+            </div>
+            <div class="row">
+              <button id="run" type="button">Start engine</button>
+              <label>Speed
+                <select id="slowmo">
+                  <option value="1">Real time</option>
+                  <option value="0.1">1/10</option>
+                  <option value="0.02" selected>1/50</option>
+                  <option value="0.005">1/200</option>
+                </select>
+              </label>
+            </div>
+            <div class="row sound">
+              <label class="toggle"><input id="sound" type="checkbox" checked /> Sound</label>
+              <label class="slider">Volume <input id="volume" type="range" min="0" max="1" step="0.01" value="0.8" /></label>
+            </div>
+            <label class="slider">RPM <input id="rpm" type="range" min="1200" max="10500" step="50" value="1200" /></label>
+            <div class="row gears" id="gears" role="group" aria-label="Gear"></div>
+            <label class="slider">Front travel <input id="front" type="range" min="0" max="150" step="1" value="0" /></label>
+            <label class="slider">Rear travel <input id="rear" type="range" min="0" max="145" step="1" value="0" /></label>
+            <label class="slider">Steering <input id="steer" type="range" min="-35" max="35" step="1" value="0" /></label>
+          </div>
+        </details>
+
+        <div id="toolbar" role="toolbar" aria-label="Engineering inspection controls">
           <div class="group" id="cameras"></div>
           <label class="toggle">View
             <select id="mode">
@@ -43,45 +103,24 @@
               <option value="wireframe">Wireframe</option>
             </select>
           </label>
+          <label class="toggle">Bodywork
+            <select id="bodywork">
+              <option value="shown">Shown</option>
+              <option value="ghosted">Ghosted</option>
+              <option value="hidden">Hidden (naked)</option>
+            </select>
+          </label>
           <label class="slider">Explode <input id="explode" type="range" min="0" max="1" step="0.01" value="0" /></label>
-          <select id="explode-mode" aria-label="What to explode">
+          <select id="explode-mode" aria-label="Explosion scope">
             <option value="all">All systems</option>
-            <option value="deep">Everything, down to components</option>
-            <option value="system">Selected part's system</option>
+            <option value="deep">Full teardown (every screw)</option>
+            <option value="system">Selected system</option>
             <option value="assembly">Selected assembly's components</option>
           </select>
           <label class="toggle"><input id="cutaway" type="checkbox" /> Cutaway</label>
-          <label class="toggle"><input id="ao" type="checkbox" checked /> Ambient occlusion</label>
+          <label class="toggle"><input id="ao" type="checkbox" checked /> AO</label>
         </div>
-        <section id="dyno" aria-label="Engine and chassis">
-          <div class="readouts">
-            <div><span id="rpm-out">1200</span><small>rpm</small></div>
-            <div><span id="gear-out">N</span><small>gear</small></div>
-            <div><span id="kmh-out">0</span><small>km/h</small></div>
-            <div title="Coolant temperature. Warm-up runs about 6x faster than a real engine.">
-              <span id="temp-out">30</span><small>coolant °C <b id="fan-out" hidden>FAN</b></small></div>
-          </div>
-          <div class="row">
-            <button id="run" type="button">Start engine</button>
-            <label>Speed
-              <select id="slowmo">
-                <option value="1">Real time</option>
-                <option value="0.1">1/10</option>
-                <option value="0.02" selected>1/50</option>
-                <option value="0.005">1/200</option>
-              </select>
-            </label>
-          </div>
-          <div class="row sound">
-            <label class="toggle"><input id="sound" type="checkbox" checked /> Sound</label>
-            <label class="slider">Volume <input id="volume" type="range" min="0" max="1" step="0.01" value="0.8" /></label>
-          </div>
-          <label class="slider">RPM <input id="rpm" type="range" min="1200" max="10500" step="50" value="1200" /></label>
-          <div class="row gears" id="gears" role="group" aria-label="Gear"></div>
-          <label class="slider">Front travel <input id="front" type="range" min="0" max="150" step="1" value="0" /></label>
-          <label class="slider">Rear travel <input id="rear" type="range" min="0" max="145" step="1" value="0" /></label>
-          <label class="slider">Steering <input id="steer" type="range" min="-35" max="35" step="1" value="0" /></label>
-        </section>
+
         <section id="card" hidden aria-live="polite"></section>
         <div id="status">Loading model…</div>
       </main>
