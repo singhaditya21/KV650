@@ -2,6 +2,8 @@
 
 An interactive 3D engineering visualizer and configurator for the **Kawasaki Versys 650 (KLE650H)**, built to run in the browser with Three.js and WebGL.
 
+**Live app: https://singhaditya21.github.io/KV650/**
+
 > **Status: early development.** All 96 parts (89 for the bike and 7 touring accessories) are modelled in Blender with procedural textures. The web app has a first pass of the configurator, the drill-down views, the engine, suspension and steering animation, and synthesised engine sound. This README records the scope agreed so far, and [PLAN.md](PLAN.md) covers how it will be built.
 
 > **Disclaimer:** This is an unofficial personal project. It isn't affiliated with, endorsed by, or sponsored by Kawasaki Heavy Industries or India Kawasaki Motors. Specifications, prices and part data are reference values to be checked against official sources.
@@ -66,7 +68,7 @@ npm run web:model     # build the model in Blender and copy it into the viewer
 npm run web:dev       # open http://localhost:5173
 ```
 
-The repo already includes a built model (`web/public/models/kv650.glb`), so `npm run web:dev` works without Blender. `npm run web:build` writes a static site to `web/dist/` that can be hosted anywhere.
+The repo already includes a built model (`web/public/models/kv650.glb`), so `npm run web:dev` works without Blender. `npm run web:build` writes a static site to `web/dist/` that can be hosted anywhere. Pushes to `master` that change `web/` deploy it to GitHub Pages automatically.
 
 ## Repository layout
 
