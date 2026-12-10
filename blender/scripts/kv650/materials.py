@@ -161,7 +161,7 @@ _LIBRARY = {
     # Polished rather than a perfect mirror: a mirror turns the key light into a bloom-blown point.
     "chrome": dict(color=srgb("#f2f2f2"), metallic=1.0, roughness=0.10),
     "polished_aluminium": dict(color=srgb("#e6e8ea"), metallic=1.0, roughness=0.12),
-    "brushed_aluminium": dict(color=srgb("#d4d6d8"), metallic=1.0, roughness=0.3, anisotropy=0.7),
+    "brushed_aluminium": dict(color=srgb("#d4d6d8"), metallic=1.0, roughness=0.28),
     "cast_aluminium": dict(color=srgb("#b9bbbd"), metallic=1.0, roughness=0.55),
     "black_anodised": dict(color=srgb("#1c1c1e"), metallic=1.0, roughness=0.35),
     # Fork caps are anodised grey aluminium (fiche: grey LH/RH caps); slide bushes are PTFE-lined.
@@ -192,8 +192,8 @@ _LIBRARY = {
     "caliper_black": dict(color=srgb("#161617"), metallic=0.15, roughness=0.5,
                           coat=0.25, coat_roughness=0.3),
     "disc_steel": dict(color=srgb("#c3c5c7"), metallic=1.0, roughness=0.26),
-    "engine_black": dict(color=srgb("#151516"), metallic=0.35, roughness=0.42,
-                         coat=0.3, coat_roughness=0.25),
+    "engine_black": dict(color=srgb("#141416"), metallic=0.18, roughness=0.48,
+                         coat=0.10, coat_roughness=0.35),
     "muffler_steel": dict(color=srgb("#b9bbbd"), metallic=1.0, roughness=0.33),
     "muffler_cap": dict(color=srgb("#3a3b3d"), metallic=0.9, roughness=0.4),
     "chain_steel": dict(color=srgb("#5a5b5d"), metallic=1.0, roughness=0.45),

@@ -165,6 +165,7 @@ export class Viewer {
         o.receiveShadow = true;
         for (const m of [o.material].flat()) {
           if (m && m.emissiveIntensity > 4.2) m.emissiveIntensity = 4.2;
+          if (m && m.anisotropy > 0 && !o.geometry?.attributes?.tangent) m.anisotropy = 0;
         }
       }
       const x = o.userData;

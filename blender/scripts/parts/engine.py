@@ -611,7 +611,10 @@ def _cover_plate_and_gasket(prefix, hull_circles, bolt_yz, x_face, out_sign, fla
     flange = geom.join([geom.material(plate, _black())] + bosses, f"{prefix}_flange_cast")
     geom.boolean_difference(flange, bolt_cutters)
 
-    gasket = geom.prism(f"{prefix}_gasket", outer, gasket_x, 0.0009)
+    oc_y = sum(p[0] for p in outer) / len(outer)
+    oc_z = sum(p[1] for p in outer) / len(outer)
+    gasket_outer = [(oc_y + (py - oc_y) * 0.972, oc_z + (pz - oc_z) * 0.972) for py, pz in outer]
+    gasket = geom.prism(f"{prefix}_gasket", gasket_outer, gasket_x, 0.0009)
     # Cut bolt holes (all mutually disjoint), then cut each central cavity cleanly in turn.
     geom.boolean_difference(gasket, gasket_cutters)
     for idx, (cy, cz, rad, _) in enumerate(hull_circles):

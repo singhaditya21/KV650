@@ -20,6 +20,8 @@ FINISHES = {
     "seat_vinyl": ("vinyl", 0.6, 6.0),
     "paint_versys_grey": ("flake", 0.12, 20.0),
     "paint_accent": ("flake", 0.12, 20.0),
+    "paint_candy_lime_green": ("flake", 0.12, 20.0),
+    "paint_metallic_spark_black": ("flake", 0.12, 20.0),
     "muffler_steel": ("brushed", 0.15, 4.0),
     "rubber": ("plastic", 0.3, 14.0),
 }
