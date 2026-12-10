@@ -26,6 +26,7 @@ All outputs go to `build/`, which Git ignores.
 
 - `kv650_raw.glb`: straight from Blender.
 - `kv650.glb`: optimized (Meshopt geometry, WebP textures), with part names, pivots and hierarchy kept.
+- `textures/`: the generated normal maps (tyre tread, disc, radiator fins, cast, plastic, vinyl, paint flake, brushed steel).
 - `kv650_raw_parts.json`: a part manifest with codes, titles, glTF-space pivots, sizes, explode data, materials and triangle counts.
 
 ## Layout
@@ -40,6 +41,8 @@ All outputs go to `build/`, which Git ignores.
   - `studio`: lighting, views and photo comparison
   - `pipeline`: build order and checks
   - `export`: `.glb` export and the manifest
+  - `surface`: photo-pixel tracing, lofted pods and curved panels for bodywork
+  - `textures` and `uv`: procedural normal maps and the UV projections that place them
 - `scripts/parts/` holds one module per system or part group, each with a `build()` function. `BUILD_ORDER` in `parts/__init__.py` lists them in build order. `_smoke.py` holds the pipeline test parts.
 
 ## Conventions

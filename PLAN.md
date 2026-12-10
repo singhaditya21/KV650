@@ -2,7 +2,13 @@
 
 How the photorealistic Versys 650 visualizer will be built. [README.md](README.md) describes what the app will do; this file covers how to get there.
 
-> **Status: phase 2 in progress.** The pipeline (phase 1) and most references (phase 0) are done; left-side, rear and internal references are still missing. Modelled so far, matched to the studio side photo: wheels and brakes (SYS-C, 12 parts), frame and swingarm (SYS-A, 5 parts), and suspension and steering (SYS-B, 9 parts), all first pass. That completes the rolling chassis. Engine exterior, exhaust and final drive (SYS-D, 12 parts), cooling and intake (6 more SYS-D parts), a first pass of bodywork and lighting (SYS-E, 14 parts), and controls (SYS-F, 14 parts) are done too: 72 parts, the whole bike. The bodywork has had one refinement pass, and the engine internals for the cutaway are modelled (16 more SYS-D parts, 88 in all). Next: materials and textures (phase 3), then the web viewer (phase 4).
+> **Status: phase 2 in progress.** The pipeline (phase 1) and most references (phase 0) are done; left-side, rear and internal references are still missing. Modelled so far, matched to the studio side photo: wheels and brakes (SYS-C, 12 parts), frame and swingarm (SYS-A, 5 parts), and suspension and steering (SYS-B, 9 parts), all first pass. That completes the rolling chassis. Engine exterior, exhaust and final drive (SYS-D, 12 parts), cooling and intake (6 more SYS-D parts), a first pass of bodywork and lighting (SYS-E, 14 parts), and controls (SYS-F, 14 parts) are done too: 72 parts, the whole bike. The bodywork has had one refinement pass, and the engine internals for the cutaway are modelled (16 more SYS-D parts, 88 in all). Phase 3 has a first pass: eight procedural normal maps (tyre tread, disc turning marks, radiator fins, cast grain, plastic stipple, seat vinyl, paint flake, brushed steel) generated in code, UV-mapped onto the parts and exported as WebP; the whole model is 3.3 MB. Next: the web viewer (phase 4).
+
+### Refinements noted for materials
+
+- No baked ambient occlusion yet (planned with the viewer's post-processing instead: SSAO/GTAO).
+- Tyre sidewall lettering and decals are intentionally left off.
+- Colours are tuned by eye against the studio photos under the check-render lighting; recheck under the viewer's HDRI.
 
 ### Refinements noted for the engine internals
 

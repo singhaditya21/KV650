@@ -81,6 +81,32 @@ def principled(name, **values):
     return mat
 
 
+def add_normal_map(mat, image, strength=1.0, tiles=None):
+    """Plug a normal-map image into a material's base layer (the clear coat stays smooth).
+
+    tiles: repeats per UV unit (box-mapped parts use metres), exported as a
+    glTF texture transform.
+    """
+    nodes, links = mat.node_tree.nodes, mat.node_tree.links
+    bsdf = _principled_node(mat)
+    if bsdf.inputs["Normal"].is_linked:
+        return mat
+    tex = nodes.new("ShaderNodeTexImage")
+    tex.image = image
+    tex.interpolation = "Linear"
+    if tiles:
+        coord = nodes.new("ShaderNodeTexCoord")
+        mapping = nodes.new("ShaderNodeMapping")
+        mapping.inputs["Scale"].default_value = (tiles, tiles, 1.0)
+        links.new(coord.outputs["UV"], mapping.inputs["Vector"])
+        links.new(mapping.outputs["Vector"], tex.inputs["Vector"])
+    nmap = nodes.new("ShaderNodeNormalMap")
+    nmap.inputs["Strength"].default_value = strength
+    links.new(tex.outputs["Color"], nmap.inputs["Color"])
+    links.new(nmap.outputs["Normal"], bsdf.inputs["Normal"])
+    return mat
+
+
 def _gltf_output(mat, **inputs):
     """Add the glTF exporter's settings node group to a material."""
     from io_scene_gltf2.blender.com.material_helpers import (
@@ -151,8 +177,8 @@ _LIBRARY = {
     "lens_amber": dict(color=srgb("#ff9a1f"), roughness=0.08, ior=1.49, transmission=0.85),
     # Heat-tinted stainless headers. Thin-film thickness picked from Cycles swatches
     # (60-150 nm) to match the bronze headers in the studio photos; 300+ nm turns pink.
-    "heat_blued_steel": dict(color=srgb("#9a8a74"), metallic=1.0, roughness=0.36,
-                             thin_film=135.0, thin_film_ior=1.9),
+    "heat_blued_steel": dict(color=srgb("#857560"), metallic=1.0, roughness=0.42,
+                             thin_film=126.0, thin_film_ior=1.9),
 }
 
 
