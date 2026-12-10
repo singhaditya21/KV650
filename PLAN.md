@@ -2,7 +2,12 @@
 
 How the photorealistic Versys 650 visualizer will be built. [README.md](README.md) describes what the app will do; this file covers how to get there.
 
-> **Status: phase 2 in progress.** The pipeline (phase 1) and most references (phase 0) are done; left-side, rear and internal references are still missing. Modelled so far, matched to the studio side photo: wheels and brakes (SYS-C, 12 parts), frame and swingarm (SYS-A, 5 parts), and suspension and steering (SYS-B, 9 parts), all first pass. That completes the rolling chassis. Engine exterior, exhaust and final drive (SYS-D, 12 parts) are done too, 38 parts in all. Next: cooling and intake (radiator, fan, airbox, throttle bodies), then bodywork.
+> **Status: phase 2 in progress.** The pipeline (phase 1) and most references (phase 0) are done; left-side, rear and internal references are still missing. Modelled so far, matched to the studio side photo: wheels and brakes (SYS-C, 12 parts), frame and swingarm (SYS-A, 5 parts), and suspension and steering (SYS-B, 9 parts), all first pass. That completes the rolling chassis. Engine exterior, exhaust and final drive (SYS-D, 12 parts), and cooling and intake (6 more SYS-D parts) are done too, 44 parts in all. Next: bodywork and lighting (SYS-E).
+
+### Refinements noted for cooling and intake
+
+- Radiator, fan, airbox and throttle body positions are solved for clearance (fork compression and steering lock, head cover, frame pipes), not measured; the photos only show the radiator core through the side shroud.
+- Hose routing, the thermostat and the water pump position are approximate.
 
 ### Refinements noted for the engine and drivetrain
 

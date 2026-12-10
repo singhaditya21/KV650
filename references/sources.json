@@ -262,6 +262,34 @@
       "source": "Kawasaki USA owner center, parts diagrams",
       "url": "https://www.kawasaki.com/Content/Images/Parts/99912-0774-03/E1140.GIF",
       "licence": "copyright Kawasaki, reference only"
+    },
+    {
+      "file": "photos/kaw_diagram_radiator.gif",
+      "view": "Parts diagram: radiator and fan",
+      "source": "Kawasaki USA owner center, parts diagrams",
+      "url": "https://www.kawasaki.com/Content/Images/Parts/99912-0774-03/E3032.GIF",
+      "licence": "copyright Kawasaki, reference only"
+    },
+    {
+      "file": "photos/kaw_diagram_water_pipe.gif",
+      "view": "Parts diagram: water pipes and hoses",
+      "source": "Kawasaki USA owner center, parts diagrams",
+      "url": "https://www.kawasaki.com/Content/Images/Parts/99912-0774-03/E3037.GIF",
+      "licence": "copyright Kawasaki, reference only"
+    },
+    {
+      "file": "photos/kaw_diagram_air_cleaner.gif",
+      "view": "Parts diagram: air cleaner (airbox)",
+      "source": "Kawasaki USA owner center, parts diagrams",
+      "url": "https://www.kawasaki.com/Content/Images/Parts/99912-0774-03/E1130.GIF",
+      "licence": "copyright Kawasaki, reference only"
+    },
+    {
+      "file": "photos/kaw_diagram_fuel_injection.gif",
+      "view": "Parts diagram: fuel injection (throttle bodies)",
+      "source": "Kawasaki USA owner center, parts diagrams",
+      "url": "https://www.kawasaki.com/Content/Images/Parts/99912-0774-03/E1530.GIF",
+      "licence": "copyright Kawasaki, reference only"
     }
   ]
 }
