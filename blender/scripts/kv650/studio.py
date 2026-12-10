@@ -1,0 +1,197 @@
+"""Check-render setup: studio lighting, standard views and photo comparison.
+
+These renders are for checking the model against reference photos. They are
+not exported; only registered parts go into the .glb.
+"""
+
+import json
+import os
+
+import bpy
+import numpy as np
+from mathutils import Vector
+
+from . import REFERENCES_DIR, materials
+
+# Standard views around a bike-sized subject (about 2.2 m long, 1.4 m tall).
+# Nose points to -Y, rider's left is +X.
+VIEWS = {
+    "side_left": dict(location=(6.5, 0.0, 0.75), target=(0.0, 0.0, 0.65), lens=85),
+    "side_right": dict(location=(-6.5, 0.0, 0.75), target=(0.0, 0.0, 0.65), lens=85),
+    "front": dict(location=(0.0, -7.0, 0.9), target=(0.0, 0.0, 0.7), lens=85),
+    "rear": dict(location=(0.0, 7.0, 0.9), target=(0.0, 0.0, 0.7), lens=85),
+    "top": dict(location=(0.0, 0.0, 9.0), target=(0.0, 0.0, 0.0), lens=70),
+    "three_quarter_front_left": dict(location=(4.6, -4.6, 1.6), target=(0.0, 0.0, 0.6), lens=70),
+    "three_quarter_rear_right": dict(location=(-4.6, 4.6, 1.6), target=(0.0, 0.0, 0.6), lens=70),
+}
+
+_HELPER_PREFIX = "studio_"
+
+
+def setup(engine="EEVEE", samples=64, resolution=(1600, 900), floor=True):
+    """Light the scene like a neutral photo studio and set render options."""
+    scene = bpy.context.scene
+
+    world = bpy.data.worlds.new(f"{_HELPER_PREFIX}world")
+    scene.world = world
+    if world.node_tree is None:  # Blender before 5.0 needs nodes switched on
+        world.use_nodes = True
+    bg = world.node_tree.nodes.get("Background")
+    bg.inputs["Color"].default_value = (*materials.srgb("#c9ccd1"), 1.0)
+    bg.inputs["Strength"].default_value = 0.35
+
+    _area_light("key", (4.0, -4.0, 5.0), 1500, 3.0)
+    _area_light("fill", (-4.5, -3.0, 3.0), 600, 4.0)
+    _area_light("rim", (0.0, 5.0, 4.0), 900, 3.0)
+    _area_light("top", (0.0, 0.0, 5.5), 700, 5.0)
+
+    if floor:
+        bpy.ops.mesh.primitive_plane_add(size=400.0, location=(0.0, 0.0, 0.0))
+        plane = bpy.context.active_object
+        plane.name = f"{_HELPER_PREFIX}floor"
+        plane.data.materials.append(
+            materials.principled(f"{_HELPER_PREFIX}floor", color=materials.srgb("#8a8d91"),
+                                 roughness=0.8))
+
+    if engine.upper() == "CYCLES":
+        scene.render.engine = "CYCLES"
+        prefs = bpy.context.preferences.addons["cycles"].preferences
+        prefs.compute_device_type = "METAL"
+        prefs.get_devices()
+        for device in prefs.devices:
+            device.use = True
+        scene.cycles.device = "GPU"
+        scene.cycles.samples = samples
+        scene.cycles.use_denoising = True
+    else:
+        scene.render.engine = "BLENDER_EEVEE"
+        scene.eevee.taa_render_samples = samples
+
+    scene.render.resolution_x, scene.render.resolution_y = resolution
+    scene.render.resolution_percentage = 100
+    scene.render.image_settings.file_format = "PNG"
+    scene.view_settings.view_transform = "AgX"
+    return scene
+
+
+def _area_light(name, location, power, size):
+    light = bpy.data.lights.new(f"{_HELPER_PREFIX}{name}", "AREA")
+    light.energy = power
+    light.size = size
+    obj = bpy.data.objects.new(f"{_HELPER_PREFIX}{name}", light)
+    bpy.context.scene.collection.objects.link(obj)
+    obj.location = location
+    _aim(obj, (0.0, 0.0, 0.5))
+    return obj
+
+
+def _aim(obj, target):
+    direction = Vector(target) - obj.location
+    obj.rotation_euler = direction.to_track_quat("-Z", "Y").to_euler()
+
+
+def camera(location, target, lens=50.0, sensor_width=36.0, name="check"):
+    """Create (or move) the check camera and make it the scene camera."""
+    cam_name = f"{_HELPER_PREFIX}camera_{name}"
+    obj = bpy.data.objects.get(cam_name)
+    if obj is None:
+        data = bpy.data.cameras.new(cam_name)
+        obj = bpy.data.objects.new(cam_name, data)
+        bpy.context.scene.collection.objects.link(obj)
+    obj.data.lens = lens
+    obj.data.sensor_width = sensor_width
+    obj.data.sensor_fit = "HORIZONTAL"
+    obj.data.clip_end = 200.0
+    obj.location = location
+    _aim(obj, target)
+    bpy.context.scene.camera = obj
+    return obj
+
+
+def render(path, transparent=False):
+    scene = bpy.context.scene
+    scene.render.film_transparent = transparent
+    scene.render.image_settings.color_mode = "RGBA" if transparent else "RGB"
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    scene.render.filepath = path
+    bpy.ops.render.render(write_still=True)
+    return path
+
+
+def render_view(name, out_dir):
+    view = VIEWS[name]
+    camera(view["location"], view["target"], view["lens"], name=name)
+    return render(os.path.join(out_dir, f"{name}.png"))
+
+
+def load_reference_views():
+    """Read references/views.json: camera matches for local reference photos."""
+    path = os.path.join(REFERENCES_DIR, "views.json")
+    if not os.path.exists(path):
+        return []
+    with open(path) as f:
+        return json.load(f).get("views", [])
+
+
+def compare(view, out_dir, opacity=0.5):
+    """Render a reference view over its photo.
+
+    Writes <name>_overlay.png (render blended over the photo) and
+    <name>_side.png (photo and render next to each other).
+    """
+    photo_path = os.path.join(REFERENCES_DIR, view["photo"])
+    if not os.path.exists(photo_path):
+        raise FileNotFoundError(f"Reference photo not found: {photo_path}")
+    photo = bpy.data.images.load(photo_path)
+    width, height = photo.size
+
+    scene = bpy.context.scene
+    scene.render.resolution_x, scene.render.resolution_y = width, height
+    camera(view["location"], view["target"], view.get("lens", 50.0),
+           view.get("sensor_width", 36.0), name=view["name"])
+    # Only the model goes over the photo: hide the studio floor for this render.
+    floor = bpy.data.objects.get(f"{_HELPER_PREFIX}floor")
+    if floor is not None:
+        floor.hide_render = True
+    try:
+        render_path = render(os.path.join(out_dir, f"{view['name']}_render.png"),
+                             transparent=True)
+    finally:
+        if floor is not None:
+            floor.hide_render = False
+    rendered = bpy.data.images.load(render_path)
+
+    photo_px = _pixels(photo)
+    render_px = _pixels(rendered)
+    alpha = render_px[..., 3:4] * opacity
+    overlay = photo_px.copy()
+    overlay[..., :3] = photo_px[..., :3] * (1.0 - alpha) + render_px[..., :3] * alpha
+    overlay[..., 3] = 1.0
+    _save(overlay, os.path.join(out_dir, f"{view['name']}_overlay.png"))
+
+    solid = render_px.copy()
+    solid[..., :3] = render_px[..., :3] * render_px[..., 3:4] + (1.0 - render_px[..., 3:4])
+    solid[..., 3] = 1.0
+    side = np.concatenate([photo_px, solid], axis=1)
+    _save(side, os.path.join(out_dir, f"{view['name']}_side.png"))
+
+    for img in (photo, rendered):
+        bpy.data.images.remove(img)
+
+
+def _pixels(image):
+    width, height = image.size
+    px = np.empty(width * height * 4, dtype=np.float32)
+    image.pixels.foreach_get(px)
+    return px.reshape(height, width, 4)
+
+
+def _save(pixels, path):
+    height, width = pixels.shape[:2]
+    image = bpy.data.images.new(os.path.basename(path), width, height, alpha=True)
+    image.pixels.foreach_set(np.ascontiguousarray(pixels, dtype=np.float32).ravel())
+    image.filepath_raw = path
+    image.file_format = "PNG"
+    image.save()
+    bpy.data.images.remove(image)
+    return path

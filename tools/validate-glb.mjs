@@ -1,0 +1,53 @@
+// Validate an exported .glb: Khronos glTF Validator, plus KV650 part checks.
+// Usage: node tools/validate-glb.mjs build/kv650.glb [--allow-test]
+
+import { readFile } from 'node:fs/promises';
+import validator from 'gltf-validator';
+
+const CODE_RE = /^(SYS-[A-F]|TEST)_(\d{2})_([a-z0-9]+(?:_[a-z0-9]+)*)$/;
+
+const path = process.argv[2];
+const allowTest = process.argv.includes('--allow-test');
+if (!path) {
+  console.error('Usage: node tools/validate-glb.mjs <file.glb> [--allow-test]');
+  process.exit(2);
+}
+
+const bytes = new Uint8Array(await readFile(path));
+const report = await validator.validateBytes(bytes, { maxIssues: 200 });
+const { numErrors, numWarnings, messages } = report.issues;
+for (const m of messages.filter((m) => m.severity <= 1)) {
+  const level = m.severity === 0 ? 'error' : 'warning';
+  console.log(`  ${level} ${m.code} at ${m.pointer ?? '-'}: ${m.message}`);
+}
+
+// Read the JSON chunk of the GLB for the part checks.
+const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+const jsonLength = view.getUint32(12, true);
+const gltf = JSON.parse(new TextDecoder().decode(bytes.subarray(20, 20 + jsonLength)));
+
+const problems = [];
+const parts = (gltf.nodes ?? []).filter((n) => n.mesh !== undefined);
+const bySystem = {};
+for (const node of parts) {
+  const match = CODE_RE.exec(node.name ?? '');
+  if (!match) {
+    problems.push(`${node.name}: mesh node name is not a BOM code`);
+    continue;
+  }
+  if (match[1] === 'TEST' && !allowTest) problems.push(`${node.name}: test part in a real build`);
+  if (node.extras?.bom_code !== node.name) problems.push(`${node.name}: extras.bom_code missing or different`);
+  if (!Array.isArray(node.extras?.explode_dir)) problems.push(`${node.name}: extras.explode_dir missing`);
+  bySystem[match[1]] = (bySystem[match[1]] ?? 0) + 1;
+}
+
+const info = report.info ?? {};
+console.log(`${path}`);
+console.log(`  validator: ${numErrors} errors, ${numWarnings} warnings`);
+console.log(`  parts: ${parts.length} (${Object.entries(bySystem).map(([s, n]) => `${s} ${n}`).join(', ') || 'none'})`);
+if (info.totalTriangleCount !== undefined) console.log(`  triangles: ${info.totalTriangleCount}`);
+console.log(`  extensions: ${(gltf.extensionsUsed ?? []).join(', ') || 'none'}`);
+console.log(`  size: ${(bytes.byteLength / 1024).toFixed(1)} KB`);
+for (const p of problems) console.log(`  problem: ${p}`);
+
+process.exit(numErrors > 0 || problems.length > 0 ? 1 : 0);

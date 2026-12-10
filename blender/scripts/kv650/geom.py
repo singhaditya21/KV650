@@ -1,0 +1,186 @@
+"""Geometry building blocks for scripted parts.
+
+All functions return a new mesh object linked to the scene. Register it as a
+part with ``parts.register`` afterwards.
+"""
+
+import math
+
+import bmesh
+import bpy
+from mathutils import Matrix, Vector
+
+_AXES = {"X": 0, "Y": 1, "Z": 2}
+
+
+def _link(obj):
+    bpy.context.scene.collection.objects.link(obj)
+    return obj
+
+
+def mesh_object(name, verts, faces, recalc_normals=True):
+    mesh = bpy.data.meshes.new(name)
+    mesh.from_pydata([tuple(v) for v in verts], [], [tuple(f) for f in faces])
+    if recalc_normals:
+        bm = bmesh.new()
+        bm.from_mesh(mesh)
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        bm.to_mesh(mesh)
+        bm.free()
+    mesh.validate()
+    mesh.update()
+    return _link(bpy.data.objects.new(name, mesh))
+
+
+def revolve(name, profile, segments=64, axis="X", angle=2 * math.pi, closed_profile=False):
+    """Spin a 2D profile around an axis through the origin.
+
+    profile:  ordered (radius, axial_position) points. A point with radius 0
+              becomes a single pole vertex, which closes the end.
+    segments: steps around the axis.
+    angle:    sweep in radians; less than a full turn leaves the ends open.
+    closed_profile: join the last profile point back to the first, for
+              ring shapes such as tyres. Don't repeat the first point.
+    """
+    ax = _AXES[axis]
+    u, v = (ax + 1) % 3, (ax + 2) % 3
+    full = abs(angle - 2 * math.pi) < 1e-9
+    ring_size = segments if full else segments + 1
+
+    verts, rings = [], []
+    for radius, axial in profile:
+        if radius <= 1e-9:
+            p = [0.0, 0.0, 0.0]
+            p[ax] = axial
+            rings.append([len(verts)])
+            verts.append(p)
+            continue
+        ring = []
+        for i in range(ring_size):
+            t = angle * i / segments
+            p = [0.0, 0.0, 0.0]
+            p[ax] = axial
+            p[u] = radius * math.cos(t)
+            p[v] = radius * math.sin(t)
+            ring.append(len(verts))
+            verts.append(p)
+        rings.append(ring)
+
+    faces = []
+    pairs = list(zip(rings, rings[1:]))
+    if closed_profile:
+        pairs.append((rings[-1], rings[0]))
+    for ra, rb in pairs:
+        if len(ra) == 1 and len(rb) == 1:
+            continue
+        for i in range(segments):
+            j = (i + 1) % ring_size if full else i + 1
+            if len(ra) == 1:
+                faces.append((ra[0], rb[j], rb[i]))
+            elif len(rb) == 1:
+                faces.append((ra[i], ra[j], rb[0]))
+            else:
+                faces.append((ra[i], ra[j], rb[j], rb[i]))
+    return mesh_object(name, verts, faces)
+
+
+def box(name, size, center=(0.0, 0.0, 0.0)):
+    """Axis-aligned box of ``size`` (x, y, z) metres centred on ``center``."""
+    mesh = bpy.data.meshes.new(name)
+    bm = bmesh.new()
+    bmesh.ops.create_cube(bm, size=1.0)
+    bmesh.ops.scale(bm, vec=Vector(size), verts=bm.verts)
+    bmesh.ops.translate(bm, vec=Vector(center), verts=bm.verts)
+    bm.to_mesh(mesh)
+    bm.free()
+    return _link(bpy.data.objects.new(name, mesh))
+
+
+def tube(name, points, radius, segments=16, smooth=True, caps=True, resolution=12):
+    """Round tube swept along a path of 3D points.
+
+    smooth=True runs a smooth curve through the points (for bent pipes);
+    smooth=False joins them with straight runs.
+    """
+    curve = bpy.data.curves.new(f"{name}_path", "CURVE")
+    curve.dimensions = "3D"
+    curve.bevel_mode = "ROUND"
+    curve.bevel_depth = radius
+    curve.bevel_resolution = max(0, (segments - 4) // 2)
+    curve.use_fill_caps = caps
+    curve.resolution_u = resolution
+    if smooth:
+        spline = curve.splines.new("BEZIER")
+        spline.bezier_points.add(len(points) - 1)
+        for bp, p in zip(spline.bezier_points, points):
+            bp.co = p
+            bp.handle_left_type = bp.handle_right_type = "AUTO"
+    else:
+        spline = curve.splines.new("POLY")
+        spline.points.add(len(points) - 1)
+        for pt, p in zip(spline.points, points):
+            pt.co = (*p, 1.0)
+    path_obj = _link(bpy.data.objects.new(f"{name}_path", curve))
+    mesh = evaluated_mesh(path_obj, name)
+    bpy.data.objects.remove(path_obj)
+    bpy.data.curves.remove(curve)
+    return _link(bpy.data.objects.new(name, mesh))
+
+
+def evaluated_mesh(obj, name=None):
+    """Return a new mesh with all modifiers (or curve settings) applied."""
+    depsgraph = bpy.context.evaluated_depsgraph_get()
+    evaluated = obj.evaluated_get(depsgraph)
+    mesh = bpy.data.meshes.new_from_object(evaluated, preserve_all_data_layers=True,
+                                           depsgraph=depsgraph)
+    mesh.name = name or obj.name
+    return mesh
+
+
+def apply_modifiers(obj):
+    old = obj.data
+    obj.data = evaluated_mesh(obj, old.name)
+    obj.modifiers.clear()
+    if old.users == 0:
+        bpy.data.meshes.remove(old)
+    return obj
+
+
+def bevel(obj, width, segments=3, angle_deg=30.0):
+    mod = obj.modifiers.new("Bevel", "BEVEL")
+    mod.width = width
+    mod.segments = segments
+    mod.limit_method = "ANGLE"
+    mod.angle_limit = math.radians(angle_deg)
+    mod.harden_normals = True
+    return mod
+
+
+def subsurf(obj, levels=2):
+    mod = obj.modifiers.new("Subdivision", "SUBSURF")
+    mod.levels = levels
+    mod.render_levels = levels
+    return mod
+
+
+def smooth(obj, angle_deg=30.0):
+    """Smooth shading, keeping edges sharper than ``angle_deg`` crisp."""
+    obj.data.shade_smooth()
+    obj.data.set_sharp_from_angle(angle=math.radians(angle_deg))
+    return obj
+
+
+def transform(obj, location=None, rotation_deg=None, scale=None):
+    """Bake a transform into the mesh data (keeps the object at identity)."""
+    m = Matrix.Identity(4)
+    if scale is not None:
+        m = Matrix.Diagonal((*scale, 1.0)) @ m
+    if rotation_deg is not None:
+        rx, ry, rz = (math.radians(a) for a in rotation_deg)
+        m = (Matrix.Rotation(rz, 4, "Z") @ Matrix.Rotation(ry, 4, "Y")
+             @ Matrix.Rotation(rx, 4, "X")) @ m
+    if location is not None:
+        m = Matrix.Translation(location) @ m
+    obj.data.transform(m)
+    obj.data.update()
+    return obj

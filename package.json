@@ -1,0 +1,18 @@
+{
+  "name": "kv650",
+  "private": true,
+  "description": "Photorealistic Versys 650 engineering visualizer: Blender model pipeline and web viewer",
+  "type": "module",
+  "scripts": {
+    "model:build": "blender -b --factory-startup --python-exit-code 1 -P blender/scripts/build.py --",
+    "model:render": "blender -b --factory-startup --python-exit-code 1 -P blender/scripts/render.py --",
+    "model:optimize": "gltf-transform optimize build/kv650_raw.glb build/kv650.glb --compress meshopt --texture-compress webp --join false --flatten false --instance false --palette false --simplify false",
+    "model:validate": "node tools/validate-glb.mjs build/kv650.glb",
+    "model": "npm run model:build && npm run model:optimize && npm run model:validate",
+    "model:test": "npm run model:build -- --test && npm run model:optimize && node tools/validate-glb.mjs build/kv650.glb --allow-test"
+  },
+  "devDependencies": {
+    "@gltf-transform/cli": "4.5.1",
+    "gltf-validator": "2.0.0-dev.3.10"
+  }
+}

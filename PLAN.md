@@ -2,7 +2,7 @@
 
 How the photorealistic Versys 650 visualizer will be built. [README.md](README.md) describes what the app will do; this file covers how to get there.
 
-> **Status: planning.** Nothing is built yet, and Blender isn't installed.
+> **Status: phase 1 done.** The Blender scripting pipeline is built and tested with test parts. No bike parts are modelled yet. Next: phase 0 (reference photos) and phase 2 (modelling).
 
 ## Decisions
 
@@ -132,8 +132,11 @@ Mechanical parts come first so the bike's proportions are fixed before the bodyw
 
 ```
 blender/
-  scripts/      # one script per system or part, plus shared helpers
-  export/       # export and optimization scripts
+  scripts/
+    kv650/      # shared helpers, including export
+    parts/      # one module per system or part group
+references/     # camera matches (photos stay local)
+tools/          # .glb validation
 web/            # Vite + Three.js app
   public/models/  # optimized .glb files
   src/data/       # BOM, colorways, accessories, prices

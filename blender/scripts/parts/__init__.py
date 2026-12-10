@@ -1,0 +1,18 @@
+"""Part scripts. Each module defines ``build()``, which creates and registers its parts.
+
+BUILD_ORDER lists the modules built for the bike, in order. It follows the
+modelling order in PLAN.md (phase 2): mechanical parts first, bodywork late,
+engine internals last. Add each module here as it is written, for example:
+
+    BUILD_ORDER = [
+        "wheels_brakes",       # SYS-C
+        "frame_swingarm",      # SYS-A
+        "suspension",          # SYS-B
+        "engine_exterior",     # SYS-D
+        ...
+    ]
+
+``_smoke`` holds pipeline test parts and is only built with --test.
+"""
+
+BUILD_ORDER = []

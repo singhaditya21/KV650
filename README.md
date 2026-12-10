@@ -2,7 +2,7 @@
 
 An interactive 3D engineering visualizer and configurator for the **Kawasaki Versys 650 (KLE650H)**, built to run in the browser with Three.js and WebGL.
 
-> **Status: planning.** This repository has no application code yet. This README records the scope agreed so far, and [PLAN.md](PLAN.md) covers how it will be built. Development hasn't started.
+> **Status: early development.** The Blender model pipeline is in place, but no bike parts or web app exist yet. This README records the scope agreed so far, and [PLAN.md](PLAN.md) covers how it will be built.
 
 > **Disclaimer:** This is an unofficial personal project. It isn't affiliated with, endorsed by, or sponsored by Kawasaki Heavy Industries or India Kawasaki Motors. Specifications, prices and part data are reference values to be checked against official sources.
 
@@ -60,4 +60,7 @@ See [PLAN.md](PLAN.md) for the full build plan.
 
 ## Repository layout
 
-Nothing yet besides this README and [PLAN.md](PLAN.md).
+- [`blender/`](blender/README.md): the scripts that build the 3D model, and how to run them
+- [`references/`](references/README.md): camera matches for checking the model against photos
+- `tools/`: validation for the exported `.glb`
+- [PLAN.md](PLAN.md): the build plan
