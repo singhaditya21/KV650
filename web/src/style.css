@@ -296,3 +296,25 @@ html, body { margin: 0; height: 100%; background: var(--bg); }
   font-size: 9px;
   letter-spacing: 0.05em;
 }
+
+#card .svc { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 4px; }
+#card .svc h3 { font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); margin: 10px 0 6px; }
+#card .torques { width: 100%; border-collapse: collapse; font-size: 13px; }
+#card .torques td { padding: 3px 0; vertical-align: baseline; }
+#card .torques .nm { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; padding: 3px 8px; white-space: nowrap; }
+#card .torques td:last-child { text-align: right; width: 1%; }
+#card .service { margin: 0; padding-left: 18px; font-size: 13px; }
+#card .service li { margin-bottom: 5px; line-height: 1.35; }
+#card .src {
+  display: inline-block;
+  font-size: 10px;
+  font-weight: 600;
+  padding: 0 5px;
+  border-radius: 4px;
+  text-decoration: none;
+  vertical-align: 1px;
+  white-space: nowrap;
+}
+#card .src-manual { background: var(--accent-soft); color: var(--accent); }
+#card .src-schedule { background: var(--bg); color: var(--muted); }
+#card .svc-note { font-size: 11px; color: var(--muted); margin: 8px 0 0; }

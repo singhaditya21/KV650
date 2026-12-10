@@ -2,6 +2,7 @@
 import { Viewer, CAMERAS } from './viewer.js';
 import { Configurator } from './configurator.js';
 import { EngineAudio } from './audio/engine-audio.js';
+import SERVICE from './data/service.json';
 
 const SYSTEMS = {
   'SYS-A': 'Frame and chassis',
@@ -158,6 +159,30 @@ function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
+// Tightening torques and service notes from data/service.json, each tagged with its source:
+// Kawasaki's owner's manual, or a third-party schedule.
+function serviceHtml(code) {
+  const svc = SERVICE.parts[code];
+  if (!svc) return '';
+  const tag = (e) => {
+    const src = SERVICE.sources[e.src];
+    const href = e.url || src.url;
+    const label = src.kind === 'manual' ? 'Manual' : 'Schedule';
+    return `<a class="src src-${src.kind}" href="${escapeHtml(href || '#')}" target="_blank" rel="noopener"
+      title="${escapeHtml(src.label)}">${label}</a>`;
+  };
+  let html = '';
+  if (svc.torques?.length) {
+    html += `<h3>Tightening torques</h3><table class="torques">${svc.torques.map((t) => `<tr>
+      <td>${escapeHtml(t.fastener)}</td><td class="nm">${t.nm} N·m</td><td>${tag(t)}</td></tr>`).join('')}</table>`;
+  }
+  if (svc.service?.length) {
+    html += `<h3>Service</h3><ul class="service">${svc.service.map((e) => `<li>${escapeHtml(e.text)} ${tag(e)}</li>`).join('')}</ul>`;
+  }
+  return `<section class="svc">${html}<p class="svc-note">Manual: Kawasaki owner's manual (2014/2015).
+    Schedule: third-party, from the 2021 manual. Check the manual for your model year.</p></section>`;
+}
+
 function showCard(x) {
   if (!x) {
     card.hidden = true;
@@ -170,10 +195,11 @@ function showCard(x) {
     .map((k) => `<dt>${escapeHtml(label(k))}</dt><dd>${escapeHtml(k === 'materials_list' ? prettyMaterials(x[k]) : x[k])}</dd>`)
     .join('');
   const assumed = x.assumed ? `<dl class="assumed"><dt>Estimated</dt><dd>${escapeHtml(x.assumed)}</dd></dl>` : '';
+  const service = serviceHtml(x.bom_code);
   card.innerHTML = `<button class="close" type="button" aria-label="Close">×</button>
     <h2>${escapeHtml(x.title)}</h2>
     <div class="code">${escapeHtml(x.bom_code)} · ${escapeHtml(SYSTEMS[x.system] || x.system)}</div>
-    <dl>${rows}</dl>${assumed}
+    <dl>${rows}</dl>${assumed}${service}
     <div class="actions">
       <button type="button" data-act="frame">Frame</button>
       <button type="button" data-act="isolate" aria-pressed="${viewer.isolated ? 'true' : 'false'}">Isolate 360°</button>

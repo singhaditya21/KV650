@@ -20,7 +20,7 @@ How the photorealistic Versys 650 visualizer will be built. [README.md](README.m
 
 ### Refinements noted for drill-down
 
-- Fastener torques and service notes (promised in the README) are not in the part data yet.
+- Torques and service notes cover 20 parts (`web/src/data/service.json`). Kawasaki's owner's manuals give only a few torques (rear axle nut, oil drain bolt, oil filter); front axle, caliper, sprocket and steering-stem torques are in the service manual, which isn't public, so they're left out. Intervals come from a third-party schedule that cites the 2021 manual, and are tagged as such on the cards.
 - The camera does not pull back as the bike explodes, so the top of a full explode can leave the frame.
 - The view and explode dropdowns are not deep-linkable (no URL state).
 

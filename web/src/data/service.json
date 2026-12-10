@@ -1,0 +1,153 @@
+{
+  "notes": [
+    "Tightening torques and service data for the part cards, keyed by BOM code.",
+    "Values marked 'manual' are Kawasaki's figures from the Versys 650 ABS owner's manuals (2014 and 2015 editions), read from search-result extracts of the hosted pages. Values marked 'schedule' come from a third-party maintenance schedule that cites the 2021 owner's manual.",
+    "The current KLE650H may differ: check the manual for the model year. Torques for the front axle, brake calipers, sprockets and steering stem nut are not in the owner's manual (they're in the service manual), so they are left out rather than guessed."
+  ],
+  "sources": {
+    "om2014": { "label": "Kawasaki owner's manual, 2014", "kind": "manual" },
+    "om2015": { "label": "Kawasaki owner's manual, 2015", "kind": "manual" },
+    "schedule": {
+      "label": "maintenanceschedule.com (third party, from the 2021 manual)",
+      "kind": "schedule",
+      "url": "https://maintenanceschedule.com/kawasaki-versys-650-kle650-2015-gen3/"
+    }
+  },
+  "parts": {
+    "SYS-C_12_rear_axle": {
+      "torques": [
+        { "fastener": "Rear axle nut", "nm": 108, "src": "om2014",
+          "url": "https://manualowl.com/am/Kawasaki/2014-VERSYS%20650%20ABS/Manual/10186?page=128" }
+      ],
+      "service": [
+        { "text": "Re-check drive chain slack after adjusting the axle (25-35 mm)", "src": "om2015",
+          "url": "https://www.manualowl.com/am/Kawasaki/2015-VERSYS%20650%20ABS/Manual/10152?page=122" }
+      ]
+    },
+    "SYS-D_01_crankcase": {
+      "torques": [
+        { "fastener": "Engine oil drain bolt", "nm": 30, "src": "om2014",
+          "url": "https://manualowl.com/am/Kawasaki/2014-VERSYS%20650%20ABS/Manual/10186?page=104" },
+        { "fastener": "Oil filter", "nm": 17.5, "src": "om2015",
+          "url": "https://www.manualowl.com/am/Kawasaki/2015-VERSYS%20650%20ABS/Manual/10152?page=106" }
+      ],
+      "service": [
+        { "text": "Engine oil: 1.6 L with the filter left in, 1.8 L when the filter is changed", "src": "om2015",
+          "url": "https://www.manualowl.com/am/Kawasaki/2015-VERSYS%20650%20ABS/Manual/10152?page=106" },
+        { "text": "Oil grade: SAE 10W-40, API SG-SM with JASO MA, MA1 or MA2", "src": "schedule" },
+        { "text": "Replace the engine oil and filter at 1,000 km, then every year", "src": "schedule" },
+        { "text": "Check idle speed and clutch operation at each service", "src": "schedule" }
+      ]
+    },
+    "SYS-D_03_cylinder_head": {
+      "torques": [
+        { "fastener": "Spark plugs (NGK CR9EIA-9)", "nm": 15, "src": "schedule" }
+      ],
+      "service": [
+        { "text": "Spark plugs: NGK CR9EIA-9, gap 0.8-0.9 mm; replace every 12,000 km", "src": "schedule" },
+        { "text": "Inspect the valve clearances at 24,000 km and 48,000 km", "src": "schedule" }
+      ]
+    },
+    "SYS-D_04_head_cover": {
+      "service": [
+        { "text": "Comes off to inspect the valve clearances at 24,000 km and 48,000 km", "src": "schedule" }
+      ]
+    },
+    "SYS-D_13_radiator": {
+      "service": [
+        { "text": "Check the coolant level at each service", "src": "schedule" },
+        { "text": "Replace the coolant every 3 years or 36,000 km: ethylene glycol with inhibitors, nitrite- and phosphate-free", "src": "schedule" }
+      ]
+    },
+    "SYS-D_15_coolant_hoses": {
+      "service": [
+        { "text": "Replace the water hoses and O-rings every 3 years or 36,000 km, with the coolant", "src": "schedule" }
+      ]
+    },
+    "SYS-D_16_airbox": {
+      "service": [
+        { "text": "Replace the air cleaner element every 12,000 km (the 2015 schedule said 18,000 km)", "src": "schedule" }
+      ]
+    },
+    "SYS-D_17_throttle_bodies": {
+      "service": [
+        { "text": "Check throttle body (vacuum) synchronisation every 12,000 km", "src": "schedule" },
+        { "text": "Check idle speed at each service", "src": "schedule" }
+      ]
+    },
+    "SYS-D_12_drive_chain": {
+      "service": [
+        { "text": "Slack: 25-35 mm, measured midway between the sprockets", "src": "om2015",
+          "url": "https://www.manualowl.com/am/Kawasaki/2015-VERSYS%20650%20ABS/Manual/10152?page=122" },
+        { "text": "Lubricate every 600 km; check slack every 1,000 km", "src": "schedule" },
+        { "text": "Inspect chain wear every 12,000 km, more often if ridden hard", "src": "schedule" }
+      ]
+    },
+    "SYS-A_05_chain_slider": {
+      "service": [
+        { "text": "Inspect the chain guide and slider for wear every 12,000 km", "src": "schedule" }
+      ]
+    },
+    "SYS-C_02_front_tyre": {
+      "service": [
+        { "text": "Cold pressure: 225 kPa (32 psi)", "src": "om2014",
+          "url": "https://www.manualowl.com/am/Kawasaki/2014-VERSYS%20650%20ABS/Manual/10186?page=147" },
+        { "text": "Check pressure, wear and damage at each service", "src": "schedule" }
+      ]
+    },
+    "SYS-C_09_rear_tyre": {
+      "service": [
+        { "text": "Cold pressure: 250 kPa (36 psi)", "src": "om2014",
+          "url": "https://www.manualowl.com/am/Kawasaki/2014-VERSYS%20650%20ABS/Manual/10186?page=147" },
+        { "text": "Check pressure, wear and damage at each service", "src": "schedule" }
+      ]
+    },
+    "SYS-C_05_front_caliper_right": {
+      "service": [
+        { "text": "Replace both pads when either lining is under 1 mm", "src": "om2015",
+          "url": "https://www.manualowl.com/am/Kawasaki/2015-VERSYS%20650%20ABS/Manual/10152?page=128" },
+        { "text": "Brake fluid DOT 4: replace every 2 years or 24,000 km; hoses every 4 years; seals every 4 years or 48,000 km", "src": "schedule" }
+      ]
+    },
+    "SYS-C_06_front_caliper_left": {
+      "service": [
+        { "text": "Replace both pads when either lining is under 1 mm", "src": "om2015",
+          "url": "https://www.manualowl.com/am/Kawasaki/2015-VERSYS%20650%20ABS/Manual/10152?page=128" },
+        { "text": "Brake fluid DOT 4: replace every 2 years or 24,000 km; hoses every 4 years; seals every 4 years or 48,000 km", "src": "schedule" }
+      ]
+    },
+    "SYS-C_11_rear_caliper": {
+      "service": [
+        { "text": "Replace both pads when either lining is under 1 mm", "src": "om2015",
+          "url": "https://www.manualowl.com/am/Kawasaki/2015-VERSYS%20650%20ABS/Manual/10152?page=128" },
+        { "text": "Brake fluid DOT 4: replace every 2 years or 24,000 km; hoses every 4 years", "src": "schedule" }
+      ]
+    },
+    "SYS-F_04_front_brake_master": {
+      "service": [
+        { "text": "Check the brake fluid level every 6 months; DOT 4, replace every 2 years or 24,000 km", "src": "schedule" },
+        { "text": "Replace the master cylinder rubber parts every 4 years or 48,000 km", "src": "schedule" }
+      ]
+    },
+    "SYS-F_12_brake_pedal": {
+      "service": [
+        { "text": "Check rear brake operation and fluid level at each service", "src": "schedule" }
+      ]
+    },
+    "SYS-F_05_clutch_lever": {
+      "service": [
+        { "text": "Check clutch operation (lever free play) at each service", "src": "schedule" }
+      ]
+    },
+    "SYS-B_05_lower_yoke": {
+      "service": [
+        { "text": "Lubricate the steering stem bearings every 2 years or 24,000 km; check steering play at each service", "src": "schedule" }
+      ]
+    },
+    "SYS-E_01_fuel_tank": {
+      "service": [
+        { "text": "Replace the fuel filter at 24,000 km and 48,000 km, and the fuel hoses every 5 years", "src": "schedule" }
+      ]
+    }
+  }
+}
