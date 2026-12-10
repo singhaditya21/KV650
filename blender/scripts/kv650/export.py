@@ -13,6 +13,14 @@ def to_gltf(vec):
     return (round(x, 6), round(z, 6), round(-y, 6))
 
 
+def _size_mm(obj):
+    """Bounding size with modifiers applied, as 'W x H x L mm' in glTF axes."""
+    depsgraph = bpy.context.evaluated_depsgraph_get()
+    corners = [obj.matrix_world @ Vector(c) for c in obj.evaluated_get(depsgraph).bound_box]
+    ext = [max(c[i] for c in corners) - min(c[i] for c in corners) for i in range(3)]
+    return f"{ext[0] * 1000:.0f} x {ext[2] * 1000:.0f} x {ext[1] * 1000:.0f} mm"
+
+
 def export_glb(path, objects):
     """Write only the given part objects to a binary glTF file.
 
@@ -28,6 +36,9 @@ def export_glb(path, objects):
         # The pivot, stated explicitly: after mesh quantization a node's transform
         # also carries dequantization offsets, so it is not a reliable pivot.
         obj["pivot_gltf"] = to_gltf(obj.matrix_world.translation)
+        # For the part card: materials and overall size (glTF axes: width x height x length).
+        obj["materials_list"] = ", ".join(m.name for m in obj.data.materials if m)
+        obj["size_mm"] = _size_mm(obj)
         # Triangulate on export only, so the exporter can compute tangents for
         # every part (n-gon caps otherwise block them). Smooth normals are kept.
         tri = obj.modifiers.new("ExportTriangulate", "TRIANGULATE")
@@ -53,7 +64,8 @@ def export_glb(path, objects):
     finally:
         for obj in objects:
             obj["explode_dir"] = saved[obj.name]
-            del obj["pivot_gltf"]
+            for key in ("pivot_gltf", "materials_list", "size_mm"):
+                del obj[key]
         for obj, tri in added:
             obj.modifiers.remove(tri)
     return path

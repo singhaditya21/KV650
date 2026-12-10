@@ -12,12 +12,13 @@ const SYSTEMS = {
 
 // Extras shown in the card, in order, with readable labels. Others follow.
 const LABELS = {
-  spec: 'Spec', material: 'Material', travel_mm: 'Travel (mm)', bore_mm: 'Bore (mm)', stroke_mm: 'Stroke (mm)',
+  spec: 'Spec', materials_list: 'Materials', size_mm: 'Size (W x H x L)', material: 'Material', travel_mm: 'Travel (mm)', bore_mm: 'Bore (mm)', stroke_mm: 'Stroke (mm)',
   teeth: 'Teeth', ratios: 'Gear pairs', length_mm: 'Length (mm)', outer_diameter_mm: 'Outer diameter (mm)',
   capacity_l: 'Capacity (L)', seat_height_mm: 'Seat height (mm)', note: 'Note',
 };
 // 'name' is added by Three's GLTFLoader (the node's original name) and repeats the code.
-const HIDDEN = new Set(['bom_code', 'system', 'title', 'explode_dir', 'explode_dist', 'assumed', 'name', 'pivot_gltf']);
+const HIDDEN = new Set(['bom_code', 'system', 'title', 'explode_dir', 'explode_dist', 'assumed', 'name', 'pivot_gltf',
+  'small_end', 'shock_lower_mount', 'slide_axis_gltf', 'lift_axis_gltf', 'rotation_axis', 'steers']);
 
 const viewer = new Viewer(document.getElementById('viewport'));
 if (import.meta.env.DEV) window.kv650 = viewer;   // console access for checks during development
@@ -37,6 +38,18 @@ for (const name of Object.keys(CAMERAS)) {
 document.getElementById('explode').addEventListener('input', (e) => viewer.setExplode(Number(e.target.value)));
 document.getElementById('cutaway').addEventListener('change', (e) => viewer.setCutaway(e.target.checked));
 document.getElementById('ao').addEventListener('change', (e) => viewer.setAO(e.target.checked));
+document.getElementById('mode').addEventListener('change', (e) => viewer.setMode(e.target.value));
+document.getElementById('explode-mode').addEventListener('change', (e) => viewer.setExplodeMode(e.target.value));
+viewer.on('isolate', (on) => {
+  const b = card.querySelector('[data-act="isolate"]');
+  if (b) b.setAttribute('aria-pressed', String(on));
+});
+window.addEventListener('keydown', (e) => {
+  if (e.target.closest('input, select, textarea')) return;
+  if (e.key === 'Escape') viewer.select(null);
+  else if (e.key === 'f' || e.key === 'F') viewer.frameSelected();
+  else if (e.key === 'i' || e.key === 'I') viewer.setIsolate(!viewer.isolated);
+});
 
 // Dyno panel: drives the rig's state. Ranges follow the spec sheet (travel, steering lock).
 const gearsEl = document.getElementById('gears');
@@ -76,6 +89,14 @@ viewer.onTick = (r) => {
   kmhOut.textContent = Math.round(r.kmh);
 };
 
+// 'paint_versys_grey, black_anodised' -> 'Versys grey paint, Black anodised'
+function prettyMaterials(list) {
+  return list.split(', ').map((m) => {
+    let t = m.replace(/^paint_(.+)$/, '$1 paint').replace(/^led_(.+)$/, '$1 LED').replace(/_/g, ' ');
+    return t.charAt(0).toUpperCase() + t.slice(1);
+  }).join(', ');
+}
+
 function label(key) {
   return LABELS[key] || key.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
 }
@@ -93,14 +114,21 @@ function showCard(x) {
   const rows = Object.keys(x)
     .filter((k) => !HIDDEN.has(k))
     .sort((a, b) => rank(a) - rank(b))
-    .map((k) => `<dt>${escapeHtml(label(k))}</dt><dd>${escapeHtml(x[k])}</dd>`)
+    .map((k) => `<dt>${escapeHtml(label(k))}</dt><dd>${escapeHtml(k === 'materials_list' ? prettyMaterials(x[k]) : x[k])}</dd>`)
     .join('');
   const assumed = x.assumed ? `<dl class="assumed"><dt>Estimated</dt><dd>${escapeHtml(x.assumed)}</dd></dl>` : '';
   card.innerHTML = `<button class="close" type="button" aria-label="Close">×</button>
     <h2>${escapeHtml(x.title)}</h2>
     <div class="code">${escapeHtml(x.bom_code)} · ${escapeHtml(SYSTEMS[x.system] || x.system)}</div>
-    <dl>${rows}</dl>${assumed}`;
+    <dl>${rows}</dl>${assumed}
+    <div class="actions">
+      <button type="button" data-act="frame">Frame</button>
+      <button type="button" data-act="isolate" aria-pressed="${viewer.isolated ? 'true' : 'false'}">Isolate 360°</button>
+    </div>
+    <div class="keys">Esc clears · F frames · I isolates</div>`;
   card.querySelector('.close').addEventListener('click', () => viewer.select(null));
+  card.querySelector('[data-act="frame"]').addEventListener('click', () => viewer.frameSelected());
+  card.querySelector('[data-act="isolate"]').addEventListener('click', () => viewer.setIsolate(!viewer.isolated));
   card.hidden = false;
 }
 

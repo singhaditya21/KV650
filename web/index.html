@@ -20,7 +20,19 @@
         <div id="viewport"></div>
         <div id="toolbar" role="toolbar" aria-label="View">
           <div class="group" id="cameras"></div>
+          <label class="toggle">View
+            <select id="mode">
+              <option value="solid">Solid</option>
+              <option value="xray">X-ray</option>
+              <option value="ghost">Ghost</option>
+              <option value="wireframe">Wireframe</option>
+            </select>
+          </label>
           <label class="slider">Explode <input id="explode" type="range" min="0" max="1" step="0.01" value="0" /></label>
+          <select id="explode-mode" aria-label="What to explode">
+            <option value="all">All systems</option>
+            <option value="system">Selected part's system</option>
+          </select>
           <label class="toggle"><input id="cutaway" type="checkbox" /> Cutaway</label>
           <label class="toggle"><input id="ao" type="checkbox" checked /> Ambient occlusion</label>
         </div>

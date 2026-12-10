@@ -104,6 +104,14 @@ html, body { margin: 0; height: 100%; background: var(--bg); }
   cursor: pointer;
 }
 #toolbar button:hover { border-color: var(--accent); }
+#toolbar select {
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--ink);
+  border-radius: 6px;
+  padding: 4px 6px;
+  font: inherit;
+}
 .slider, .toggle { display: flex; align-items: center; gap: 8px; color: var(--muted); }
 .slider input { width: 140px; accent-color: var(--accent); }
 .toggle input { accent-color: var(--accent); }
@@ -129,6 +137,18 @@ html, body { margin: 0; height: 100%; background: var(--bg); }
 #card dd { margin: 0; overflow-wrap: anywhere; }
 #card .assumed dd { color: var(--muted); font-style: italic; }
 #card .close { float: right; border: 0; background: none; color: var(--muted); font-size: 18px; cursor: pointer; }
+#card .actions { display: flex; gap: 6px; margin-top: 12px; }
+#card .actions button {
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--ink);
+  border-radius: 6px;
+  padding: 5px 10px;
+  font: inherit;
+  cursor: pointer;
+}
+#card .actions button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
+#card .keys { margin-top: 10px; color: var(--muted); font-size: 12px; }
 
 #dyno {
   position: absolute;

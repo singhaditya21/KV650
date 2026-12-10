@@ -20,6 +20,13 @@ const CUTAWAY_HIDE = [
   'SYS-E_03_side_panel_left', 'SYS-E_09_side_covers', 'SYS-E_13_lower_cowl', 'SYS-F_09_rider_footrest_right',
 ];
 
+// X-ray also turns the rest of the bodywork and the seat see-through.
+const XRAY_EXTRA = [
+  'SYS-E_04_front_cowling', 'SYS-E_05_windscreen', 'SYS-E_06_headlights', 'SYS-E_07_front_fender',
+  'SYS-E_08_seat', 'SYS-E_10_tail_cowl', 'SYS-E_11_tail_light', 'SYS-E_12_rear_fender', 'SYS-E_14_indicators',
+  'SYS-D_09_muffler', 'SYS-D_08_exhaust_headers',
+];
+
 // Camera presets in glTF space: nose towards +Z, rider's right towards -X, Y up.
 export const CAMERAS = {
   'Three-quarter': { pos: [-2.6, 1.35, 2.4], target: [0, 0.62, 0] },
@@ -35,7 +42,7 @@ export class Viewer {
     this.container = container;
     this.parts = new Map();          // bom_code -> { object, base, dir, dist, extras }
     this.selected = null;
-    this.listeners = { select: [] };
+    this.listeners = { select: [], isolate: [] };
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -141,55 +148,166 @@ export class Viewer {
       if (x && x.bom_code && !this.parts.has(x.bom_code)) {
         o.updateMatrix();
         o.matrixAutoUpdate = false;           // transforms are composed each frame (explode x animation)
+        const meshes = [];
+        o.traverse((c) => { if (c.isMesh) meshes.push({ mesh: c, material: c.material }); });
         this.parts.set(x.bom_code, {
           object: o,
           base: o.matrix.clone(),
           dir: new THREE.Vector3(...(x.explode_dir || [0, 0, 0])),
           dist: x.explode_dist || 0,
+          pivot: new THREE.Vector3(...(x.pivot_gltf || [0, 0, 0])),
+          system: x.system,
+          meshes,
           extras: x,
         });
       }
     });
     this.scene.add(root);
     this.root = root;
+    this._systemDirections();
+    this._buildLeaders();
     this.rig = new Rig(this.parts);
     return this.parts;
   }
 
+  // Each system moves out from the bike's centre towards its own centroid (the frame stays put).
+  _systemDirections() {
+    const centre = new THREE.Vector3(0, 0.6, 0);
+    const sums = new Map();
+    for (const p of this.parts.values()) {
+      const e = sums.get(p.system) || { sum: new THREE.Vector3(), n: 0 };
+      e.sum.add(p.pivot);
+      e.n += 1;
+      sums.set(p.system, e);
+    }
+    this.systemDir = new Map();
+    for (const [sys, e] of sums) {
+      const d = e.sum.divideScalar(e.n).sub(centre);
+      d.y += 0.15;                                   // lift a little so systems separate upwards too
+      this.systemDir.set(sys, sys === 'SYS-A' ? new THREE.Vector3() : d.normalize().multiplyScalar(0.45));
+    }
+  }
+
+  _buildLeaders() {
+    const n = this.parts.size;
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 6), 3));
+    const mat = new THREE.LineDashedMaterial({ color: '#3fbf6f', dashSize: 0.018, gapSize: 0.012, transparent: true, opacity: 0.9 });
+    this.leaders = new THREE.LineSegments(geo, mat);
+    this.leaders.frustumCulled = false;
+    this.leaders.visible = false;
+    this.scene.add(this.leaders);
+  }
+
   setExplode(t) { this.explodeT = t; }
+  setExplodeMode(mode) { this.explodeMode = mode; }        // 'all' or 'system'
+
+  _explodeOffset(p, t, out) {
+    out.set(0, 0, 0);
+    if (!t) return out;
+    if (this.explodeMode === 'system') {
+      const sys = this.selected && this.parts.get(this.selected).system;
+      if (sys && p.system === sys) out.addScaledVector(p.dir, p.dist * t);
+      return out;
+    }
+    return out.addScaledVector(this.systemDir.get(p.system), t).addScaledVector(p.dir, p.dist * 0.6 * t);
+  }
 
   _applyTransforms(anim) {
     const t = this.explodeT || 0;
     const tmp = new THREE.Matrix4();
+    const off = new THREE.Vector3();
+    const pos = this.leaders.geometry.attributes.position;
+    let i = 0;
     for (const [code, p] of this.parts) {
-      const m = p.object.matrix;
-      if (t) m.makeTranslation(p.dir.x * p.dist * t, p.dir.y * p.dist * t, p.dir.z * p.dist * t);
-      else m.identity();
+      this._explodeOffset(p, t, off);
+      const m = p.object.matrix.makeTranslation(off.x, off.y, off.z);
       const a = anim.get(code);
       if (a) m.multiply(a);
       m.multiply(tmp.copy(p.base));
       p.object.matrixWorldNeedsUpdate = true;
+      if (off.lengthSq() > 1e-8 && p.object.visible) {
+        pos.setXYZ(i++, p.pivot.x, p.pivot.y, p.pivot.z);
+        pos.setXYZ(i++, p.pivot.x + off.x, p.pivot.y + off.y, p.pivot.z + off.z);
+      }
+    }
+    this.leaders.geometry.setDrawRange(0, i);
+    this.leaders.visible = i > 0;
+    if (i > 0) {
+      pos.needsUpdate = true;
+      this.leaders.computeLineDistances();
     }
   }
 
-  setCutaway(on) {
-    for (const code of CUTAWAY_HIDE) {
-      const p = this.parts.get(code);
-      if (p) p.object.visible = !on;
+  setCutaway(on) { this.cutaway = on; this._applyVisibility(); }
+
+  // 360 degree isolation: only the selected part is shown, turning slowly.
+  setIsolate(on) {
+    this.isolated = on && !!this.selected;
+    this.controls.autoRotate = this.isolated;
+    this.controls.autoRotateSpeed = 1.5;
+    this._applyVisibility();
+    if (this.isolated) this.frame(this.parts.get(this.selected).object);
+    this._emit('isolate', this.isolated);
+  }
+
+  _applyVisibility() {
+    for (const [code, p] of this.parts) {
+      const cut = this.cutaway && CUTAWAY_HIDE.includes(code);
+      p.object.visible = this.isolated ? code === this.selected : !cut;
     }
   }
 
-  setAO(on) { this.gtao.enabled = on; }
+  // View modes: 'solid', 'xray' (cases and bodywork see-through), 'ghost' (all but the
+  // selection see-through), 'wireframe' (all but the selection as wires).
+  setMode(mode) {
+    this.mode = mode;
+    this._applyMaterials();
+    this.gtao.enabled = this.aoWanted !== false && mode === 'solid';
+  }
+
+  _applyMaterials() {
+    this.ghostMat ||= new THREE.MeshStandardMaterial({
+      color: '#a9b4be', transparent: true, opacity: 0.12, depthWrite: false, roughness: 0.4, metalness: 0.1,
+    });
+    this.wireMat ||= new THREE.MeshBasicMaterial({ color: '#56616b', wireframe: true, transparent: true, opacity: 0.35 });
+    const mode = this.mode || 'solid';
+    for (const [code, p] of this.parts) {
+      const keep = code === this.selected;
+      let look = 'original';
+      if (mode === 'xray' && CUTAWAY_HIDE.concat(XRAY_EXTRA).includes(code) && !keep) look = 'ghost';
+      if (mode === 'ghost' && !keep && (this.selected || CUTAWAY_HIDE.includes(code))) look = 'ghost';
+      if (mode === 'wireframe' && !keep) look = 'wire';
+      for (const m of p.meshes) {
+        m.mesh.material = look === 'ghost' ? this.ghostMat : look === 'wire' ? this.wireMat : m.material;
+        m.mesh.castShadow = look === 'original';
+        m.mesh.renderOrder = look === 'original' ? 0 : 1;
+      }
+    }
+  }
+
+  setAO(on) {
+    this.aoWanted = on;
+    this.gtao.enabled = on && (this.mode || 'solid') === 'solid';
+  }
 
   select(code, { frame = false } = {}) {
     const p = code ? this.parts.get(code) : null;
     this.selected = p ? code : null;
     this.outline.selectedObjects = p ? [p.object] : [];
+    if (!p && this.isolated) this.setIsolate(false);
+    else if (this.isolated) this._applyVisibility();
+    this._applyMaterials();
     if (p && frame) this.frame(p.object);
     this._emit('select', p ? p.extras : null);
   }
 
+  frameSelected() {
+    if (this.selected) this.frame(this.parts.get(this.selected).object);
+  }
+
   frame(object) {
+    object.updateWorldMatrix(true, true);
     const box = new THREE.Box3().setFromObject(object);
     const sphere = box.getBoundingSphere(new THREE.Sphere());
     const dir = this.camera.position.clone().sub(this.controls.target).normalize();
