@@ -38,3 +38,29 @@ REAR_TYRE = tyre(DATA["chassis"]["rear_tyre"])
 # axle height equals the unloaded tyre radius (the studio photo agrees within 1%).
 FRONT_AXLE = (0.0, -WHEELBASE / 2.0, FRONT_TYRE[3])
 REAR_AXLE = (0.0, WHEELBASE / 2.0, REAR_TYRE[3])
+
+
+def _steering_axis():
+    """Steering axis from rake and trail.
+
+    It meets the ground `trail` ahead of the front tyre's contact point and
+    leans back by the rake angle. Returns (ground_point, unit_direction_up).
+    """
+    import math
+    rake = math.radians(RAKE_DEG)
+    ground = (0.0, FRONT_AXLE[1] - TRAIL, 0.0)
+    return ground, (0.0, math.sin(rake), math.cos(rake))
+
+
+STEERING_GROUND, STEERING_DIR = _steering_axis()
+
+
+def steering_point(z):
+    """Point on the steering axis at height z."""
+    t = z / STEERING_DIR[2]
+    return (0.0, STEERING_GROUND[1] + STEERING_DIR[1] * t, z)
+
+
+# Swingarm pivot: centre of the round pivot cover in the studio side photo,
+# (667, 653) px, converted with the camera match in references/views.json.
+SWINGARM_PIVOT = (0.0, 0.1654, 0.4418)

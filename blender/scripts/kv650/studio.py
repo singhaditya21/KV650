@@ -178,7 +178,8 @@ def load_reference_views():
 def compare(view, out_dir, opacity=0.5):
     """Render a reference view over its photo.
 
-    Writes <name>_overlay.png (render blended over the photo) and
+    Writes <name>_overlay.png (render blended over the photo),
+    <name>_tint.png (the model as a magenta silhouette over the photo) and
     <name>_side.png (photo and render next to each other).
     """
     photo_path = os.path.join(REFERENCES_DIR, view["photo"])
@@ -211,6 +212,14 @@ def compare(view, out_dir, opacity=0.5):
     overlay[..., :3] = photo_px[..., :3] * (1.0 - alpha) + render_px[..., :3] * alpha
     overlay[..., 3] = 1.0
     _save(overlay, os.path.join(out_dir, f"{view['name']}_overlay.png"))
+
+    # Silhouette: the model as a magenta wash over the photo, easy to read even
+    # where black parts sit over dark parts of the photo.
+    tint = photo_px.copy()
+    a = render_px[..., 3:4] * 0.55
+    tint[..., :3] = photo_px[..., :3] * (1.0 - a) + np.array([1.0, 0.0, 0.85]) * a
+    tint[..., 3] = 1.0
+    _save(tint, os.path.join(out_dir, f"{view['name']}_tint.png"))
 
     solid = render_px.copy()
     solid[..., :3] = render_px[..., :3] * render_px[..., 3:4] + (1.0 - render_px[..., 3:4])

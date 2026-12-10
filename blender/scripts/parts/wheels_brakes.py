@@ -221,12 +221,13 @@ def _axle(end):
         axle = geom.material(geom.revolve("front_axle", profile, 48, "X", closed_profile=True), steel)
         explode = (-1, 0, 0)
     else:
-        # Solid axle, head on the left, hex nut on the right.
-        profile = [(0.0, -0.140), (0.0098, -0.140), (0.0098, 0.128), (0.017, 0.128),
-                   (0.017, 0.140), (0.0, 0.140)]
+        # Solid axle, head on the left, hex nut on the right; head and nut sit
+        # just outboard of the chain adjuster blocks on the swingarm ends.
+        profile = [(0.0, -0.150), (0.0098, -0.150), (0.0098, 0.137), (0.017, 0.137),
+                   (0.017, 0.149), (0.0, 0.149)]
         shaft = geom.material(geom.revolve("rear_axle", profile, 48, "X"), steel)
-        nut = geom.material(geom.cylinder("rear_axle_nut", 0.0165, 0.016, segments=6,
-                                          center=(-0.128, 0.0, 0.0)), steel)
+        nut = geom.material(geom.cylinder("rear_axle_nut", 0.0165, 0.012, segments=6,
+                                          center=(-0.143, 0.0, 0.0)), steel)
         axle = geom.join([shaft, nut], "rear_axle")
         explode = (1, 0, 0)
     geom.transform(axle, location=centre)
@@ -460,9 +461,10 @@ def _rear_caliper():
     angle, span = 75.0, 48.0
     pieces = _caliper_body(name, x, side, angle, span, r_in=0.084, r_out=0.135,
                            s_in=-0.016, s_out=0.026, pistons=1, piston_r=0.019)
-    # Bracket plate from the axle up to the caliper, outboard of the disc.
+    # Bracket plate from the axle up to the caliper, in the gap between the disc
+    # and the swingarm's right arm.
     t = math.radians(angle)
-    plate_x = x + side * 0.034
+    plate_x = x + side * 0.016
     boss = geom.cylinder(f"{name}_bracket_boss", 0.027, 0.008, segments=32, center=(plate_x, 0, 0))
     arm = geom.box(f"{name}_bracket_arm", (0.008, 0.085, 0.046),
                    center=(plate_x, 0.0, 0.0))

@@ -130,6 +130,18 @@ def loft(name, sections, cap=True):
     return mesh_object(name, verts, faces)
 
 
+def prism(name, outline, x_centre, thickness):
+    """Flat plate: a 2D outline in the YZ plane (list of (y, z)) extruded along X."""
+    n = len(outline)
+    x0, x1 = x_centre - thickness / 2, x_centre + thickness / 2
+    verts = [(x0, y, z) for y, z in outline] + [(x1, y, z) for y, z in outline]
+    faces = [tuple(range(n - 1, -1, -1)), tuple(range(n, 2 * n))]
+    for i in range(n):
+        j = (i + 1) % n
+        faces.append((i, j, n + j, n + i))
+    return mesh_object(name, verts, faces)
+
+
 def cylinder(name, radius, length, segments=32, axis="X", center=(0.0, 0.0, 0.0)):
     """Closed cylinder along an axis, centred on ``center``."""
     obj = revolve(name, [(0.0, -length / 2), (radius, -length / 2),

@@ -2,7 +2,14 @@
 
 How the photorealistic Versys 650 visualizer will be built. [README.md](README.md) describes what the app will do; this file covers how to get there.
 
-> **Status: phase 2 in progress.** The pipeline (phase 1) and most references (phase 0) are done; left-side, rear and internal references are still missing. Modelled so far: wheels and brakes (SYS-C, 12 parts, first pass), matched to the studio side photo. Next: frame and swingarm.
+> **Status: phase 2 in progress.** The pipeline (phase 1) and most references (phase 0) are done; left-side, rear and internal references are still missing. Modelled so far, matched to the studio side photo: wheels and brakes (SYS-C, 12 parts) and frame and swingarm (SYS-A, 5 parts), all first pass. Next: front and rear suspension (SYS-B).
+
+### Refinements noted for the frame and swingarm
+
+- Pipes hidden by bodywork (main pipe path, head pipe height, cross members) are estimates from the parts diagram's layout, not measurements.
+- The swingarm arms are flat-sided extrusions of the traced right-arm profile; the left arm copies the right because there's no left-side photo yet.
+- The rear shock's lower mount on the swingarm is a placeholder until the shock is modelled.
+- Rider and passenger footrest brackets are not modelled yet (parts diagram F2160 is in the references).
 
 ### Refinements noted for wheels and brakes
 

@@ -7,7 +7,7 @@ The model is checked against photos of the real bike.
 ## What's here
 
 - [`dimensions.json`](dimensions.json): official 2026 Versys 650 specs (model code KLE650HTFNW) from Kawasaki's spec sheet. Use these to scale the model: wheelbase 1,415 mm, length 2,165 mm, 25° rake, 108 mm trail, 300 mm and 250 mm discs, and the tyre sizes.
-- [`sources.json`](sources.json): every reference photo with what it shows, its source URL and its licence. This lets anyone rebuild the photo set. It holds 20 images from Kawasaki's official product page (copyrighted, reference only) and 3 from Wikimedia Commons (CC BY-SA 4.0).
+- [`sources.json`](sources.json): every reference photo with what it shows, its source URL and its licence. This lets anyone rebuild the photo set. It holds 20 images from Kawasaki's official product page and 4 official parts diagrams (frame, frame fittings, swingarm, footrests) from Kawasaki's owner centre, all copyrighted and for reference only, plus 3 from Wikimedia Commons (CC BY-SA 4.0).
 
 ### Coverage
 
@@ -20,6 +20,7 @@ The model is checked against photos of the real bike.
 | Details | Front fairing and screen, right side of the engine and exhaust, tail light, TFT, fuel cap, accessories |
 | **Left side** | **Missing.** The chain, sprockets and clutch side need it. |
 | **Rear** | **Missing,** except a tail-light close-up |
+| Frame and swingarm structure | Kawasaki parts diagrams F2120 (frame) and F2141 (swingarm) |
 | **Underside and internals** | **Missing.** Needs the service manual or cutaway diagrams. |
 
 ## Camera matches

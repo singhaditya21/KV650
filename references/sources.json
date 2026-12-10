@@ -164,6 +164,34 @@
       "url": "https://upload.wikimedia.org/wikipedia/commons/d/d6/Kawasaki_Versys_panniers.jpg",
       "licence": "CC BY-SA 4.0",
       "author": "Sgroey"
+    },
+    {
+      "file": "photos/kaw_diagram_frame.gif",
+      "view": "Parts diagram: frame (2022 Versys 650, KLE650HNFAL)",
+      "source": "Kawasaki USA owner center, parts diagrams",
+      "url": "https://www.kawasaki.com/Content/Images/Parts/99912-0774-03/F2120.GIF",
+      "licence": "copyright Kawasaki, reference only"
+    },
+    {
+      "file": "photos/kaw_diagram_frame_fittings.gif",
+      "view": "Parts diagram: frame fittings",
+      "source": "Kawasaki USA owner center, parts diagrams",
+      "url": "https://www.kawasaki.com/Content/Images/Parts/99912-0774-03/F2131.GIF",
+      "licence": "copyright Kawasaki, reference only"
+    },
+    {
+      "file": "photos/kaw_diagram_swingarm.gif",
+      "view": "Parts diagram: swingarm",
+      "source": "Kawasaki USA owner center, parts diagrams",
+      "url": "https://www.kawasaki.com/Content/Images/Parts/99912-0774-03/F2141.GIF",
+      "licence": "copyright Kawasaki, reference only"
+    },
+    {
+      "file": "photos/kaw_diagram_footrests.gif",
+      "view": "Parts diagram: footrests and brackets",
+      "source": "Kawasaki USA owner center, parts diagrams",
+      "url": "https://www.kawasaki.com/Content/Images/Parts/99912-0774-03/F2160.GIF",
+      "licence": "copyright Kawasaki, reference only"
     }
   ]
 }
