@@ -61,6 +61,20 @@ def _save(name, rgb):
     return img
 
 
+def lcd_grid():
+    """Display panel: a 4 x 4 pixel cell with a darker gap row and column, tiled across the
+    screen so it reads as an LCD's pixel grid up close. Also gives the panel a real texture,
+    so the optimiser keeps the UVs the web app draws its dashboard with."""
+    if "lcd_grid" not in _cache:
+        cell = np.full((4, 4, 3), np.array([6, 8, 10]) / 255.0)
+        cell[0, :, :] = np.array([2, 3, 4]) / 255.0
+        cell[:, 0, :] = np.array([2, 3, 4]) / 255.0
+        img = _save("kv650_lcd_grid", cell)
+        img.colorspace_settings.name = "sRGB"
+        _cache["lcd_grid"] = img
+    return _cache["lcd_grid"]
+
+
 def image(name):
     """Return (building once) the named normal map."""
     if name not in _cache:

@@ -12,6 +12,7 @@ import { OutlinePass } from 'three/examples/jsm/postprocessing/OutlinePass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { Rig } from './rig.js';
 import { Chain } from './chain.js';
+import { Dashboard } from './dashboard.js';
 
 // Parts hidden in cutaway mode: engine cases and everything that hides the internals.
 const CUTAWAY_HIDE = [
@@ -38,6 +39,8 @@ export const CAMERAS = {
   Front: { pos: [0, 1.0, 3.9], target: [0, 0.7, 0] },
   Rear: { pos: [0, 1.1, -3.9], target: [0, 0.7, 0] },
   Top: { pos: [0, 4.4, 0.01], target: [0, 0.5, 0] },
+  // The rider's view of the TFT, close enough to read it (the screen is tilted 50 degrees back).
+  Cockpit: { pos: [0, 1.31, 0.31], target: [0, 1.118, 0.47] },
 };
 
 export class Viewer {
@@ -176,6 +179,7 @@ export class Viewer {
     this._buildLeaders();
     this.rig = new Rig(this.parts);
     this.chain = new Chain(this.parts, root);
+    this.dash = new Dashboard(this.parts);
     this._applyVisibility();
     return this.parts;
   }
@@ -389,6 +393,7 @@ export class Viewer {
     if (this.rig) {
       const anim = this.rig.update(dt);
       this.chain.update(anim, this.rig.wheelAngle.rear);
+      this.dash.update(dt, this.rig.readouts(), this.rig.engine, this.rig.cooling, this.rig.state.running);
       this._applyTransforms(anim);
       this.onTick?.(this.rig.readouts());
     }

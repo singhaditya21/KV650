@@ -32,7 +32,7 @@ How the photorealistic Versys 650 visualizer will be built. [README.md](README.m
 - Coolant warm-up runs about 6x faster than a real engine (the fan first cuts in after about 70 s of idling), and
   the dyno gives the radiator no ram air, so the fan does all the cooling.
 - Valve timing (exhaust 140-380, intake 340-580 crank degrees) and 8.5 mm lift are estimates.
-- The TFT display is not animated yet.
+- The TFT dashboard is an original layout, not Kawasaki's. Its odometer starts at an arbitrary 4,862 km and the fuel at 86 percent; trip and fuel run in real time from the dyno roller and the engine.
 
 ### Refinements noted for materials
 

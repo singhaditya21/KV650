@@ -207,6 +207,23 @@ def _instruments():
                    note="Mounted to the cowling stay, so it does not steer",
                    assumed="Exact position and tilt (hidden behind the screen in side views)")
 
+    # The display panel is its own part, a flat quad just proud of the screen glass with
+    # 0-1 UVs as the rider sees it (u left to right, v bottom to top), so the web app can
+    # draw a live dashboard on it. Kept separate so the finishing pass's box mapping of the
+    # housing can't overwrite its UVs. Active area of a 16:9 4.3-inch panel: 94 x 53 mm.
+    hw, hh, y, zc = 0.047, 0.0265, 0.0152, 0.006
+    verts = [(hw, y, zc - hh), (-hw, y, zc - hh), (-hw, y, zc + hh), (hw, y, zc + hh)]   # rider's view: BL, BR, TR, TL
+    panel = geom.mesh_object("tft_display", verts, [(0, 1, 2, 3)], recalc_normals=False)
+    uv_layer = panel.data.uv_layers.new(name="UVMap")
+    for loop, uv in zip(panel.data.polygons[0].loop_indices, [(0, 0), (1, 0), (1, 1), (0, 1)]):
+        uv_layer.data[loop].uv = uv
+    geom.transform(panel, rotation_deg=(tilt, 0, 0), location=tuple(centre))
+    parts.register(panel, SYSTEM, 15, "tft_display", "TFT display panel (4.3 in, 16:9)",
+                   materials.get("tft_display"), pivot=tuple(centre), explode_dir=(0, -0.5, 1),
+                   explode_dist=0.26, screen_mm="94 x 53",
+                   note="Shows live revs, speed, gear, coolant and fuel in the web app",
+                   assumed="Screen layout (an original design, not Kawasaki's)")
+
 
 # ---------------------------------------------------------------- footrests and pedals
 

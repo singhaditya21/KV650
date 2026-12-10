@@ -81,6 +81,24 @@ def principled(name, **values):
     return mat
 
 
+def add_base_color(mat, image, tiles=(1.0, 1.0)):
+    """Plug a colour image into a material's base colour, repeated tiles=(u, v) times."""
+    nodes, links = mat.node_tree.nodes, mat.node_tree.links
+    bsdf = _principled_node(mat)
+    if bsdf.inputs["Base Color"].is_linked:
+        return mat
+    tex = nodes.new("ShaderNodeTexImage")
+    tex.image = image
+    tex.interpolation = "Closest"
+    coord = nodes.new("ShaderNodeTexCoord")
+    mapping = nodes.new("ShaderNodeMapping")
+    mapping.inputs["Scale"].default_value = (tiles[0], tiles[1], 1.0)
+    links.new(coord.outputs["UV"], mapping.inputs["Vector"])
+    links.new(mapping.outputs["Vector"], tex.inputs["Vector"])
+    links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
+    return mat
+
+
 def add_normal_map(mat, image, strength=1.0, tiles=None):
     """Plug a normal-map image into a material's base layer (the clear coat stays smooth).
 
@@ -174,6 +192,8 @@ _LIBRARY = {
     "forged_steel": dict(color=srgb("#8e9194"), metallic=1.0, roughness=0.32),
     "friction_plate": dict(color=srgb("#3b3029"), roughness=0.9),
     "seat_vinyl": dict(color=srgb("#1d1e20"), roughness=0.70, specular=0.35),
+    # Display panel: black when off; the web app draws the live dashboard into its emission.
+    "tft_display": dict(color=srgb("#030405"), roughness=0.05, coat=1.0, coat_roughness=0.02),
     "tft_screen": dict(color=srgb("#05070a"), roughness=0.08, emission=srgb("#2a5a8a"),
                        emission_strength=1.2, coat=1.0, coat_roughness=0.02),
     "mirror_glass": dict(color=srgb("#dfe3e6"), metallic=1.0, roughness=0.01),

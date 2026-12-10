@@ -40,6 +40,10 @@ def build():
             uv.planar_x(obj, (centre.y, centre.z), DISCS[obj.name])
         elif any(FINISHES.get(n, (None, 0, None))[2] for n in names):
             uv.box(obj)
+    # The TFT panel gets a pixel grid: 120 x 68 cells of 4 px, a 480 x 272 panel.
+    tft = bpy.data.materials.get("tft_display")
+    if tft is not None:
+        materials.add_base_color(tft, textures.lcd_grid(), tiles=(120.0, 68.0))
     for name, (tex, strength, tiles) in FINISHES.items():
         mat = bpy.data.materials.get(name)
         if mat is not None:
