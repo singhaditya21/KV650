@@ -67,6 +67,9 @@ def setup(engine="EEVEE", samples=64, resolution=(1600, 900), floor=True):
     else:
         scene.render.engine = "BLENDER_EEVEE"
         scene.eevee.taa_render_samples = samples
+        # Ray tracing lets see-through materials (screen, lenses) refract.
+        if hasattr(scene.eevee, "use_raytracing"):
+            scene.eevee.use_raytracing = True
 
     scene.render.resolution_x, scene.render.resolution_y = resolution
     scene.render.resolution_percentage = 100

@@ -141,6 +141,8 @@ _LIBRARY = {
     "muffler_cap": dict(color=srgb("#3a3b3d"), metallic=0.9, roughness=0.4),
     "chain_steel": dict(color=srgb("#5a5b5d"), metallic=1.0, roughness=0.45),
     "radiator_core": dict(color=srgb("#2a2b2d"), metallic=0.8, roughness=0.5),
+    "seat_vinyl": dict(color=srgb("#1d1e20"), roughness=0.70, specular=0.35),
+    "lens_amber": dict(color=srgb("#ff9a1f"), roughness=0.08, ior=1.49, transmission=0.85),
     # Heat-tinted stainless headers. Thin-film thickness picked from Cycles swatches
     # (60-150 nm) to match the bronze headers in the studio photos; 300+ nm turns pink.
     "heat_blued_steel": dict(color=srgb("#9a8a74"), metallic=1.0, roughness=0.36,

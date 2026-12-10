@@ -2,7 +2,15 @@
 
 How the photorealistic Versys 650 visualizer will be built. [README.md](README.md) describes what the app will do; this file covers how to get there.
 
-> **Status: phase 2 in progress.** The pipeline (phase 1) and most references (phase 0) are done; left-side, rear and internal references are still missing. Modelled so far, matched to the studio side photo: wheels and brakes (SYS-C, 12 parts), frame and swingarm (SYS-A, 5 parts), and suspension and steering (SYS-B, 9 parts), all first pass. That completes the rolling chassis. Engine exterior, exhaust and final drive (SYS-D, 12 parts), and cooling and intake (6 more SYS-D parts) are done too, 44 parts in all. Next: bodywork and lighting (SYS-E).
+> **Status: phase 2 in progress.** The pipeline (phase 1) and most references (phase 0) are done; left-side, rear and internal references are still missing. Modelled so far, matched to the studio side photo: wheels and brakes (SYS-C, 12 parts), frame and swingarm (SYS-A, 5 parts), and suspension and steering (SYS-B, 9 parts), all first pass. That completes the rolling chassis. Engine exterior, exhaust and final drive (SYS-D, 12 parts), cooling and intake (6 more SYS-D parts), and a first pass of bodywork and lighting (SYS-E, 14 parts) are done too, 58 parts in all. Next: controls and electrics (SYS-F: handlebar, levers, mirrors, instrument cluster, footrests), then a bodywork refinement pass.
+
+### Refinements noted for bodywork (first pass)
+
+- The nose is rounder than the real, sharply creased fairing; rebuild it from more sections or as creased panels.
+- Side panels are single curved sheets; the real ones have creases, black inner panels and accent strips.
+- All widths are estimates; a straight-on front or top photo would pin them down.
+- The grey paint reads too silvery in Cycles; match it in the materials pass.
+- No decals or badges (intentionally; see the branding decision in phase 0).
 
 ### Refinements noted for cooling and intake
 

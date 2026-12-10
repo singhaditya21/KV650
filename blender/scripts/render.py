@@ -34,7 +34,8 @@ def main():
     parser.add_argument("--compare", action="store_true")
     parser.add_argument("--focus", default="",
                         help="semicolon-separated groups of part codes to frame close up, "
-                             "e.g. 'SYS-C_01_front_wheel,SYS-C_05_front_caliper_right;SYS-C_10_rear_disc'")
+                             "e.g. 'SYS-C_01_front_wheel,SYS-C_05_front_caliper_right;SYS-C_10_rear_disc', "
+                             "or 'all' for every part")
     parser.add_argument("--focus-dir", default="-0.75,-0.55,0.35",
                         help="direction from the parts to the camera (Blender axes)")
     parser.add_argument("--engine", default="eevee", choices=["eevee", "cycles"])
@@ -43,7 +44,7 @@ def main():
     args = parser.parse_args(pipeline.args_after_dashdash())
 
     only = [m for m in args.only.split(",") if m] or None
-    pipeline.build(test=args.test, only=only)
+    built = pipeline.build(test=args.test, only=only)
     studio.setup(engine=args.engine, samples=args.samples)
 
     for name in [v for v in args.views.split(",") if v]:
@@ -54,6 +55,8 @@ def main():
     direction = tuple(float(v) for v in args.focus_dir.split(","))
     for group in [g for g in args.focus.split(";") if g]:
         codes = [c for c in group.split(",") if c]
+        if codes == ["all"]:
+            codes = [o.name for o in built]
         out = os.path.join(args.out, f"focus_{codes[0]}.png")
         print(f"[kv650] rendered {studio.render_focus(codes, out, direction)}")
 
