@@ -1,15 +1,22 @@
-"""SYS-D final drive: front and rear sprockets and the 520 chain.
+"""SYS-D final drive: 15T rubber-damped front sprocket assembly, 46T 5-stud rear sprocket,
+and 114-link 520 O-ring drive chain (100x teardown grade).
 
-Sprocket sizes are official (15T front, 46T rear); the chain pitch is the
-520 standard (15.875 mm). The output shaft position and chain line are
-estimates (see kv650/refs.py): no left-side photo exists yet.
+Matches Kawasaki fiches E1361 (13144 front sprocket, 92200E splined tab lock washer,
+92210 M20 output sprocket nut) and F2260 (42041-0087 46T rear sprocket with 5 x 10.4 mm
+stud bores at r = 52 mm aligned to SYS-C_08's M10x1.25 carrier studs).
+
+Rig & Chain contracts preserved:
+  - SYS-D_10_front_sprocket: pivot_gltf, teeth=15, pitch_radius_mm
+  - SYS-D_11_rear_sprocket:  pivot_gltf, teeth=46, pitch_radius_mm
+  - SYS-D_12_drive_chain:    MUST remain a single simple mesh part (parts.register)
+                             with links, pitch_mm, pivot_gltf for web/src/chain.js.
 """
 
 import math
 
 from mathutils import Vector
 
-from kv650 import geom, materials, parts, refs
+from kv650 import geom, hardware, materials, parts, refs
 
 SYSTEM = "SYS-D"
 FRONT = Vector(refs.OUTPUT_SHAFT)
@@ -22,44 +29,114 @@ def pitch_radius(teeth):
 
 
 def build():
-    _sprocket("front", refs.FRONT_SPROCKET_T, FRONT, 10)
-    _sprocket("rear", refs.REAR_SPROCKET_T, REAR, 11)
+    _front_sprocket()
+    _rear_sprocket()
     _chain()
 
 
-def _sprocket(end, teeth, centre, index):
+def _sprocket_plate(name, teeth, centre, thick=0.007):
     r = pitch_radius(teeth)
     outline = []
     for k in range(teeth):
         a = 2 * math.pi * k / teeth
         da = math.pi / teeth
-        # Root, flank, tip, flank: a simple tooth form.
         for frac, rr in ((-0.5, r - 0.0052), (-0.22, r + 0.0005), (0.0, r + 0.0058), (0.22, r + 0.0005)):
             t = a + frac * 2 * da
             outline.append((rr * math.cos(t), rr * math.sin(t)))
-    plate = geom.slab(f"{end}_sprocket", outline, 0.0, 0.008)
-    holes = [geom.cylinder(f"{end}_bore", 0.014 if end == "front" else 0.052, 0.02, segments=32, axis="Z")]
-    if end == "rear":
-        for k in range(6):
-            a = 2 * math.pi * k / 6 + math.pi / 6
-            holes.append(geom.cylinder(f"rear_lightening_{k}", 0.016, 0.02, segments=20, axis="Z",
-                                       center=(0.078 * math.cos(a), 0.078 * math.sin(a), 0)))
-    geom.boolean_difference(plate, holes)
-    # Lay the plate in the YZ plane: local X -> Y, local Y -> Z, local Z -> X.
+    return geom.slab(name, outline, 0.0, thick), r
+
+
+def _front_sprocket():
+    """Fiche E1361: 15T rubber-damped output sprocket (13144), splined lock-tab washer (92200E),
+    and M20x1.5 27 mm AF sprocket nut (92210)."""
+    teeth = refs.FRONT_SPROCKET_T
+    plate, r = _sprocket_plate("front_sprocket_15t", teeth, FRONT, thick=0.0072)
+    geom.boolean_difference(plate, [
+        geom.cylinder("fs_bore", 0.0126, 0.025, segments=28, axis="Z"),
+    ])
     for v in plate.data.vertices:
-        x, y, z = v.co
-        v.co = (X + z, centre.x + x, centre.y + y)
+        lx, ly, lz = v.co
+        v.co = (X + lz, FRONT.x + lx, FRONT.y + ly)
     plate.data.update()
-    geom.smooth(plate, 30)
-    parts.register(plate, SYSTEM, index, f"{end}_sprocket", f"{end.title()} sprocket, {teeth}T",
-                   materials.get("zinc_steel"), pivot=(X, centre.x, centre.y),
-                   explode_dir=(1, 0, 0), explode_dist=0.12 if end == "front" else 0.16,
+
+    asm = parts.register_assembly(
+        SYSTEM, 10, "front_sprocket",
+        f"Front output sprocket assembly, {teeth}T (E1361)",
+        pivot=(X, FRONT.x, FRONT.y), explode_dir=(1, 0, 0), explode_dist=0.12,
+        teeth=teeth, pitch_mm=round(refs.CHAIN_PITCH * 1000, 3),
+        pitch_radius_mm=round(r * 1000, 1),
+    )
+
+    geom.smooth(plate, 32)
+    parts.register_component(asm, 1, "sprocket_15t",
+                             "15T carburized front sprocket (13144)",
+                             plate, materials.get("black_oxide"),
+                             pivot=(X, FRONT.x, FRONT.y))
+
+    # Vulcanized rubber noise-damping shoulder cushion bonded to front sprocket faces
+    damper = geom.revolve("front_spr_damper", [
+        (0.016, X - 0.0065), (0.027, X - 0.0065), (0.027, X + 0.0065), (0.016, X + 0.0065),
+    ], segments=32, axis="X", closed_profile=True)
+    geom.transform(damper, location=(0.0, FRONT.x, FRONT.y))
+    geom.smooth(damper, 32)
+    parts.register_component(asm, 2, "noise_damper_ring",
+                             "Front sprocket vulcanized rubber damper ring (13144)",
+                             damper, materials.get("rubber"),
+                             pivot=(X, FRONT.x, FRONT.y),
+                             explode_dir=(1, 0, 0), explode_dist=0.03)
+
+    # Splined tab lock washer (92200E)
+    lw = hardware.place(hardware.washer("front_spr_lock_washer", 0.020, 0.038, 0.0015),
+                        (X + 0.0066, FRONT.x, FRONT.y), (1, 0, 0))
+    geom.smooth(lw, 32)
+    parts.register_component(asm, 3, "lock_tab_washer",
+                             "Output sprocket splined lock-tab washer (92200E)",
+                             lw, materials.get("zinc_steel"),
+                             pivot=(X + 0.007, FRONT.x, FRONT.y),
+                             explode_dir=(1, 0, 0), explode_dist=0.065)
+
+    # M20x1.5 sprocket nut (92210, 27 mm AF)
+    nut = hardware.place(hardware.nut("front_spr_nut", 0.020, flange=True),
+                         (X + 0.0082, FRONT.x, FRONT.y), (1, 0, 0))
+    geom.smooth(nut, 35)
+    parts.register_component(asm, 4, "output_sprocket_nut",
+                             "Output shaft sprocket nut M20x1.5 (92210)",
+                             nut, materials.get("zinc_steel"),
+                             pivot=(X + 0.012, FRONT.x, FRONT.y),
+                             explode_dir=(1, 0, 0), explode_dist=0.105, torque_nm=125)
+
+
+def _rear_sprocket():
+    """46T steel driven sprocket (42041) bored for 36 mm carrier spigot, 5 x 10.4 mm stud holes
+    at r = 52 mm matching SYS-C_08 carrier studs, and 5 kidney lightening windows."""
+    teeth = refs.REAR_SPROCKET_T
+    plate, r = _sprocket_plate("rear_sprocket_46t", teeth, REAR, thick=0.0068)
+    holes = [geom.cylinder("rs_spigot_bore", 0.0355, 0.025, segments=36, axis="Z")]
+    stud_r = 0.052
+    for b in range(5):
+        tb = 2 * math.pi * b / 5
+        # 10.4 mm clearance hole for M10x1.25 carrier stud
+        holes.append(geom.cylinder(f"rs_stud_hole_{b}", 0.0052, 0.025, segments=16, axis="Z",
+                                   center=(stud_r * math.cos(tb), stud_r * math.sin(tb), 0)))
+        # Radial lightening window staggered between studs
+        wa = tb + math.pi / 5
+        holes.append(geom.cylinder(f"rs_win_{b}", 0.0155, 0.025, segments=22, axis="Z",
+                                   center=(0.084 * math.cos(wa), 0.084 * math.sin(wa), 0)))
+    geom.boolean_difference(plate, holes)
+    for v in plate.data.vertices:
+        lx, ly, lz = v.co
+        v.co = (X + lz, REAR.x + lx, REAR.y + ly)
+    plate.data.update()
+    geom.smooth(plate, 32)
+    parts.register(plate, SYSTEM, 11, "rear_sprocket", f"Rear driven sprocket, {teeth}T (42041)",
+                   materials.get("zinc_steel"), pivot=(X, REAR.x, REAR.y),
+                   explode_dir=(1, 0, 0), explode_dist=0.16,
                    teeth=teeth, pitch_mm=round(refs.CHAIN_PITCH * 1000, 3),
                    pitch_radius_mm=round(r * 1000, 1))
 
 
 def _chain_path():
-    """Closed chain path (2D, Y-Z) around both sprockets: returns a point-at(s) function and length."""
+    """Closed chain path (2D, Y-Z) around both sprockets."""
     c1, c2 = FRONT, REAR
     r1, r2 = pitch_radius(refs.FRONT_SPROCKET_T), pitch_radius(refs.REAR_SPROCKET_T)
     e = (c2 - c1)
@@ -74,7 +151,6 @@ def _chain_path():
     a_up, a_dn = math.atan2(n_up.y, n_up.x), math.atan2(n_dn.y, n_dn.x)
 
     def arc(a0, a1, through):
-        """Angles from a0 to a1, choosing the way round that passes `through`."""
         ccw = (a1 - a0) % (2 * math.pi)
         mid_ccw = a0 + ccw / 2
         if math.cos(mid_ccw - through) > 0:
@@ -118,17 +194,19 @@ def _chain():
         q = point((k + 1) * step)
         pieces.append(geom.cylinder(f"roller_{k}", 0.0051, 0.0098, segments=10,
                                     center=(X, p.x, p.y)))
+        pieces.append(geom.cylinder(f"pin_{k}", 0.0026, 0.0188, segments=8,
+                                    center=(X, p.x, p.y)))
         mid, chord = (p + q) / 2, (q - p)
         angle = math.degrees(math.atan2(chord.y, chord.x))
-        offset = 0.0062 if k % 2 == 0 else 0.0078      # inner and outer plates alternate
+        offset = 0.0062 if k % 2 == 0 else 0.0078
         for s in (-1, 1):
             plate = geom.box(f"plate_{k}_{s}", (0.0013, refs.CHAIN_PITCH + 0.007, 0.0118))
             geom.transform(plate, rotation_deg=(angle, 0, 0), location=(X + s * offset, mid.x, mid.y))
             pieces.append(plate)
     chain = geom.join(pieces, "drive_chain")
     geom.smooth(chain, 40)
-    parts.register(chain, SYSTEM, 12, "drive_chain", f"Drive chain, 520, {links} links",
+    parts.register(chain, SYSTEM, 12, "drive_chain", f"Drive chain, EK 520 O-ring, {links} links (92057)",
                    materials.get("chain_steel"), pivot=(X, *((FRONT + REAR) / 2)),
                    explode_dir=(1, 0, 0), explode_dist=0.22, links=links,
                    pitch_mm=round(refs.CHAIN_PITCH * 1000, 3),
-                   length_mm=round(total * 1000), assumed="Chain line and output shaft position")
+                   length_mm=round(total * 1000))

@@ -1,12 +1,6 @@
-// Drive chain: the exported chain is one rigid mesh, so the viewer swaps it for instanced
-// links (rollers, inner plates, outer plates) laid along a path rebuilt every frame: the
-// front sprocket's pitch circle, the rear sprocket's pitch circle where the swingarm has
-// put it, and the two tangent runs between them. The links advance with the rear wheel,
-// so the rollers travel round the sprockets with the teeth.
-//
-// The chain keeps its link count (114) while the axle-to-sprocket distance changes with
-// suspension travel; the links are spread evenly over the current path length, so they
-// stretch or squeeze by a fraction of a percent instead of the slack showing as sag.
+// Drive chain (100x grade): swaps the static exported chain mesh for instanced 520 O-ring
+// chain links (ground rollers, figure-8 contoured inner & outer side plates, staked rivet pins,
+// and nitrile O-ring seals between inner & outer plates) laid along the live sprocket path.
 import * as THREE from 'three';
 
 const CODE = 'SYS-D_12_drive_chain';
@@ -14,6 +8,41 @@ const FRONT = 'SYS-D_10_front_sprocket';
 const REAR = 'SYS-D_11_rear_sprocket';
 const REAR_WHEEL = 'SYS-C_08_rear_wheel';
 const Z_AXIS = new THREE.Vector3(0, 0, 1);
+
+function makeFigure8PlateGeometry(pitch, thickness = 0.00135) {
+  const half = pitch * 0.5;
+  const rEnd = 0.0059;
+  const waist = 0.0043;
+  const shape = new THREE.Shape();
+  const nArc = 14;
+  // Trace upper waist -> front lobe (+Z) -> lower waist -> rear lobe (-Z) in 2D (x=z_chain, y=y_chain).
+  for (let i = 0; i <= nArc; i++) {
+    const a = Math.PI * 0.62 - (Math.PI * 1.24 * i) / nArc;
+    const px = half + rEnd * Math.cos(a);
+    const py = rEnd * Math.sin(a);
+    if (i === 0) shape.moveTo(px, py);
+    else shape.lineTo(px, py);
+  }
+  shape.quadraticCurveTo(0, -waist, -half + rEnd * Math.cos(-Math.PI * 0.62), rEnd * Math.sin(-Math.PI * 0.62));
+  for (let i = 1; i <= nArc; i++) {
+    const a = -Math.PI * 0.62 - (Math.PI * 1.12 * i) / nArc;
+    shape.lineTo(-half + rEnd * Math.cos(a), rEnd * Math.sin(a));
+  }
+  shape.quadraticCurveTo(0, waist, half + rEnd * Math.cos(Math.PI * 0.62), rEnd * Math.sin(Math.PI * 0.62));
+
+  const geom = new THREE.ExtrudeGeometry(shape, {
+    depth: thickness,
+    bevelEnabled: true,
+    bevelThickness: 0.00018,
+    bevelSize: 0.00018,
+    bevelSegments: 1,
+  });
+  // ExtrudeGeometry extrudes along +Z with shape in XY. Rotate so thickness is along X and pitch span is along Z.
+  geom.translate(0, 0, -thickness * 0.5);
+  geom.rotateY(Math.PI / 2);
+  geom.computeVertexNormals();
+  return geom;
+}
 
 export class Chain {
   constructor(parts, root) {
@@ -29,28 +58,45 @@ export class Chain {
     this.r1 = parts.get(FRONT).extras.pitch_radius_mm / 1000;
     this.r2 = parts.get(REAR).extras.pitch_radius_mm / 1000;
 
-    // Replace the rigid chain with a group of instanced links that stands in for the part.
     const material = p.meshes[0].material;
-    const roller = new THREE.CylinderGeometry(0.0051, 0.0051, 0.0098, 12).rotateZ(Math.PI / 2);
-    const plate = new THREE.BoxGeometry(0.0013, 0.0118, this.pitch + 0.007);
+    const pinMat = material.clone();
+    pinMat.color = material.color.clone().multiplyScalar(0.75);
+    pinMat.roughness = 0.30;
+    const sealMat = new THREE.MeshStandardMaterial({ color: 0x161618, roughness: 0.78, metalness: 0.0 });
+
+    const roller = new THREE.CylinderGeometry(0.0051, 0.0051, 0.0096, 16).rotateZ(Math.PI / 2);
+    const pin = new THREE.CylinderGeometry(0.00262, 0.00262, 0.0192, 12).rotateZ(Math.PI / 2);
+    const seal = new THREE.TorusGeometry(0.0033, 0.00055, 8, 16).rotateY(Math.PI / 2);
+    const plate = makeFigure8PlateGeometry(this.pitch, 0.00135);
+
     this.rollers = new THREE.InstancedMesh(roller, material, this.n);
-    this.inner = new THREE.InstancedMesh(plate, material, this.n);      // two plates per inner link
-    this.outer = new THREE.InstancedMesh(plate, material, this.n);      // two plates per outer link
+    this.pins = new THREE.InstancedMesh(pin, pinMat, this.n);
+    this.seals = new THREE.InstancedMesh(seal, sealMat, this.n * 2);
+    this.inner = new THREE.InstancedMesh(plate, material, this.n);
+    this.outer = new THREE.InstancedMesh(plate, material, this.n);
+
     const group = new THREE.Group();
     group.name = CODE;
     group.userData = p.object.userData;
-    for (const m of [this.rollers, this.inner, this.outer]) {
-      m.castShadow = true;
-      m.receiveShadow = true;
-      m.frustumCulled = false;
-      group.add(m);
+    const allMeshes = [
+      { mesh: this.rollers, material },
+      { mesh: this.pins, material: pinMat },
+      { mesh: this.seals, material: sealMat },
+      { mesh: this.inner, material },
+      { mesh: this.outer, material },
+    ];
+    for (const entry of allMeshes) {
+      entry.mesh.castShadow = true;
+      entry.mesh.receiveShadow = true;
+      entry.mesh.frustumCulled = false;
+      group.add(entry.mesh);
     }
     p.object.parent.remove(p.object);
     root.add(group);
     group.matrixAutoUpdate = false;
     p.object = group;
-    p.base = new THREE.Matrix4();          // links are placed in model space directly
-    p.meshes = [this.rollers, this.inner, this.outer].map((mesh) => ({ mesh, material }));
+    p.base = new THREE.Matrix4();
+    p.meshes = allMeshes;
     this.group = group;
     this.rearWheel = REAR_WHEEL;
     this._m = new THREE.Matrix4();
@@ -58,13 +104,11 @@ export class Chain {
     this._s = new THREE.Vector3(1, 1, 1);
   }
 
-  // anim: the rig's per-part matrices this frame; wheelAngle: the rear wheel's angle (radians).
   update(anim, wheelAngle) {
     if (!this.ok) return;
     const rearM = anim.get(REAR);
     const rearC = rearM ? this.rearC0.clone().applyMatrix4(rearM) : this.rearC0;
     const path = this._path(this.frontC, rearC);
-    // The top run moves forwards as the wheel turns forwards, which is backwards along the path.
     const offset = -wheelAngle * this.r2;
     const step = path.total / this.n;
     const pts = [];
@@ -78,13 +122,19 @@ export class Chain {
       b.set(this.x, pts[k + 1][1], pts[k + 1][0]);
       this._m.makeTranslation(a.x, a.y, a.z);
       this.rollers.setMatrixAt(k, this._m);
+      this.pins.setMatrixAt(k, this._m);
+      // Two O-ring seals on every pin between inner (0.0061) and outer (0.0079) side plates.
+      this._m.makeTranslation(this.x - 0.0070, a.y, a.z);
+      this.seals.setMatrixAt(2 * k, this._m);
+      this._m.makeTranslation(this.x + 0.0070, a.y, a.z);
+      this.seals.setMatrixAt(2 * k + 1, this._m);
+
       dir.subVectors(b, a).normalize();
       this._q.setFromUnitVectors(Z_AXIS, dir);
       mid.addVectors(a, b).multiplyScalar(0.5);
-      // Inner and outer links alternate; each instance slot k holds one plate of each side.
       const half = k >> 1;
       const target = k % 2 === 0 ? this.inner : this.outer;
-      const off = k % 2 === 0 ? 0.0062 : 0.0078;
+      const off = k % 2 === 0 ? 0.0060 : 0.0079;
       for (const [slot, s] of [[2 * half, -1], [2 * half + 1, 1]]) {
         if (slot >= this.n) continue;
         mid.x = this.x + s * off;
@@ -92,14 +142,12 @@ export class Chain {
         target.setMatrixAt(slot, this._m);
       }
     }
-    for (const m of [this.rollers, this.inner, this.outer]) {
+    for (const m of [this.rollers, this.pins, this.seals, this.inner, this.outer]) {
       m.instanceMatrix.needsUpdate = true;
       m.computeBoundingSphere();
     }
   }
 
-  // Closed path in the chain's plane, as 2D (z, y) points: the top run from front to rear,
-  // round the rear sprocket, the bottom run back, and round the front sprocket.
   _path(c1v, c2v) {
     const c1 = [c1v.z, c1v.y];
     const c2 = [c2v.z, c2v.y];
@@ -113,7 +161,6 @@ export class Chain {
     let aDn = phi - beta;
     if (Math.sin(aUp) < Math.sin(aDn)) [aUp, aDn] = [aDn, aUp];
     const on = (c, r, ang) => [c[0] + r * Math.cos(ang), c[1] + r * Math.sin(ang)];
-    // Sweep from a0 to a1 the way round that passes the direction `through`.
     const arc = (a0, a1, through) => {
       const ccw = (((a1 - a0) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
       return Math.cos(a0 + ccw / 2 - through) > 0 ? ccw : ccw - 2 * Math.PI;

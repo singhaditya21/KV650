@@ -173,6 +173,8 @@ _LIBRARY = {
     "bearing_steel": dict(color=srgb("#b8bbbf"), metallic=1.0, roughness=0.25),
     "black_oxide": dict(color=srgb("#25272a"), metallic=0.92, roughness=0.38),
     "gasket_paper": dict(color=srgb("#3b4b43"), roughness=0.78, specular=0.25),
+    "filter_paper": dict(color=srgb("#d8c896"), roughness=0.86, specular=0.20),
+    "coolant_tank": dict(color=srgb("#dce3e0"), roughness=0.42, ior=1.49, transmission=0.42),
     "fork_anodised": dict(color=srgb("#1c1c1e"), metallic=1.0, roughness=0.34),
     "stainless_steel": dict(color=srgb("#c8c9cb"), metallic=1.0, roughness=0.22),
     "zinc_steel": dict(color=srgb("#9ea2a6"), metallic=1.0, roughness=0.4),

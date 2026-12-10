@@ -73,12 +73,14 @@ def _hex_radius(af, theta):
 # ---------------------------------------------------------------- helical metric threads
 
 
-def threaded_shank(name, d, length, pitch=None, thread_length=None, segments=18, z_top=0.0):
+def threaded_shank(name, d, length, pitch=None, thread_length=None, segments=None, z_top=0.0):
     """Manifold helical ISO 60-degree metric threaded shank from ``z_top`` down to ``z_top - length``.
 
     Builds a continuous spiral V-thread ribbon with smooth runout at both ends, an unthreaded
     grip shoulder when ``length > thread_length``, and a 45-degree chamfered tip.
     """
+    if segments is None:
+        segments = 14 if d <= 0.0085 else 18
     p_std, _, _ = metric_spec(d)
     P = pitch or p_std
     r_maj = 0.5 * d
@@ -217,7 +219,7 @@ def threaded_shank(name, d, length, pitch=None, thread_length=None, segments=18,
 
 
 def _chamfered_hex_head(name, af, z_base, height, washer_face=True, dished=True, bot_chamfer=False,
-                        sub_per_flat=4):
+                        sub_per_flat=3):
     """6-flat hex head with a lathe-turned 30-degree conical top chamfer (producing the classic
     hyperbolic chamfer arcs on each hex flat and circular top washer face)."""
     n = 6 * sub_per_flat
@@ -321,7 +323,8 @@ def hex_bolt(name, d, length, flange=True, thread_length=None, af=None):
 
     if length > 0:
         shank = threaded_shank(f"{name}_shank", d, length, pitch=pitch,
-                               thread_length=thread_length, segments=18 if d <= 0.010 else 22)
+                               thread_length=thread_length,
+                               segments=14 if d <= 0.0085 else (18 if d <= 0.012 else 22))
         pieces.append(shank)
 
     return geom.join(pieces, name)
@@ -416,7 +419,8 @@ def socket_bolt(name, d, length, thread_length=None):
     if length <= 0:
         return head
     shank = threaded_shank(f"{name}_shank", d, length, pitch=pitch,
-                           thread_length=thread_length, segments=18 if d <= 0.010 else 22)
+                           thread_length=thread_length,
+                           segments=14 if d <= 0.0085 else (18 if d <= 0.012 else 22))
     return geom.join([head, shank], name)
 
 
@@ -781,7 +785,7 @@ def bush(name, inner_d, outer_d, length):
 # ---------------------------------------------------------------- rolling bearings & springs
 
 
-def _uv_sphere(name, radius, center, segs=14, rings=10):
+def _uv_sphere(name, radius, center, segs=12, rings=8):
     mesh_obj = geom.box(name, (0.001, 0.001, 0.001))
     bm = bmesh.new()
     bmesh.ops.create_uvsphere(bm, u_segments=segs, v_segments=rings, radius=radius)
