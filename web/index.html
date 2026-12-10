@@ -60,6 +60,10 @@
               </select>
             </label>
           </div>
+          <div class="row sound">
+            <label class="toggle"><input id="sound" type="checkbox" checked /> Sound</label>
+            <label class="slider">Volume <input id="volume" type="range" min="0" max="1" step="0.01" value="0.8" /></label>
+          </div>
           <label class="slider">RPM <input id="rpm" type="range" min="1200" max="10500" step="50" value="1200" /></label>
           <div class="row gears" id="gears" role="group" aria-label="Gear"></div>
           <label class="slider">Front travel <input id="front" type="range" min="0" max="150" step="1" value="0" /></label>

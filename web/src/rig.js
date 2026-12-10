@@ -6,6 +6,9 @@
 import * as THREE from 'three';
 
 const X = new THREE.Vector3(1, 0, 0);
+const IDLE_RPM = 1200;
+const STARTER_RPM = 280;
+const REDLINE = 10500;              // the dyno slider's top end
 const DEG = Math.PI / 180;
 
 // Blender-space "x,y,z" metadata -> glTF vector.
@@ -35,6 +38,7 @@ export class Rig {
   constructor(parts) {
     this.parts = parts;
     this.state = { crank: 0, rpm: 1200, gear: 0, running: false, timeScale: 0.02, front: 0, rear: 0, steer: 0 };
+    this.engine = { rpm: 0, mode: 'off', t: 0, load: 0, combustion: false, cutUntil: 0 };
     const p = (code) => parts.get(code);
     // Pivots come from metadata: node transforms also hold mesh-quantization offsets.
     const pos = (code) => new THREE.Vector3(...p(code).extras.pivot_gltf);
@@ -115,15 +119,52 @@ export class Rig {
 
   readouts() {
     const s = this.state;
-    const wheelRpm = s.gear ? s.rpm / this.primary / this.gears[s.gear] / this.final : 0;
-    return { rpm: s.rpm, gear: s.gear, kmh: s.running ? wheelRpm * 2 * Math.PI * this.rearR * 60 / 1000 : 0 };
+    const e = this.engine;
+    const wheelRpm = s.gear ? e.rpm / this.primary / this.gears[s.gear] / this.final : 0;
+    return { rpm: e.rpm, gear: s.gear, kmh: wheelRpm * 2 * Math.PI * this.rearR * 60 / 1000, mode: e.mode };
+  }
+
+  // Engine speed dynamics, in real time (slow motion only slows the picture). state.rpm is the
+  // throttle target; engine.rpm is what the crank actually does: the starter cranks it, it
+  // catches with a flare, revs up and down at finite rates (slower in gear, with the dyno
+  // roller to spin up), bounces off the rev limiter and spins down when switched off.
+  // The sound follows engine.rpm, engine.load and engine.combustion.
+  _engineStep(dt) {
+    const s = this.state;
+    const e = this.engine;
+    if (s.running && (e.mode === 'off' || e.mode === 'stopping')) { e.mode = 'cranking'; e.t = 0; }
+    if (!s.running && (e.mode === 'cranking' || e.mode === 'running')) e.mode = 'stopping';
+    e.t += dt;
+    const prev = e.rpm;
+    if (e.mode === 'cranking') {
+      e.rpm = Math.min(STARTER_RPM, e.rpm + 2500 * dt);
+      if (e.t > 0.75) { e.mode = 'running'; e.rpm = IDLE_RPM + 550; e.t = 0; }      // catches and flares
+    } else if (e.mode === 'running') {
+      const target = Math.max(IDLE_RPM, Math.min(s.rpm, REDLINE)) + (s.rpm <= IDLE_RPM ? 12 * Math.sin(e.t * 4.4) : 0);
+      const up = 9000 / (1 + 0.5 * s.gear);
+      const down = 3800 / (1 + 0.3 * s.gear);
+      if (e.cutUntil > e.t) e.rpm -= (6000 / (1 + 0.5 * s.gear)) * dt;            // spark cut: engine braking
+      else e.rpm += Math.max(-down * dt, Math.min(up * dt, target - e.rpm));
+    } else if (e.mode === 'stopping') {
+      e.rpm = Math.max(0, e.rpm * Math.exp(-dt / 0.35) - 160 * dt);
+      if (e.rpm < 25) { e.rpm = 0; e.mode = 'off'; }
+    }
+    // Load: high while accelerating, near zero on the overrun, light when holding steady.
+    const accel = dt > 0 ? (e.rpm - prev) / dt : 0;
+    const steady = 0.16 + 0.45 * (e.rpm / REDLINE) * (s.gear ? 1 : 0.45);
+    const want = e.mode !== 'running' ? 0 : accel > 300 ? 1 : accel < -300 ? 0.02 : steady;
+    e.load += (want - e.load) * Math.min(1, dt / 0.08);
+    // Rev limiter: cuts the spark in short bursts once the crank reaches the redline.
+    if (e.mode === 'running' && !(e.cutUntil > e.t) && e.rpm >= REDLINE - 5) e.cutUntil = e.t + 0.035;
+    e.combustion = e.mode === 'running' && !(e.cutUntil > e.t);
   }
 
   update(dt) {
     if (!this.ok) return new Map();
     const s = this.state;
-    if (s.running) {
-      const dTheta = (s.rpm / 60) * 360 * dt * s.timeScale;       // degrees
+    this._engineStep(dt);
+    if (this.engine.rpm > 0) {
+      const dTheta = (this.engine.rpm / 60) * 360 * dt * s.timeScale;       // degrees
       s.crank = (s.crank + dTheta) % 7200;
       if (s.gear) {
         const wheelDeg = dTheta / this.primary / this.gears[s.gear] / this.final;

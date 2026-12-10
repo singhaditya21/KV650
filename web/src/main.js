@@ -1,6 +1,7 @@
 // UI wiring: parts list, info card, toolbar.
 import { Viewer, CAMERAS } from './viewer.js';
 import { Configurator } from './configurator.js';
+import { EngineAudio } from './audio/engine-audio.js';
 
 const SYSTEMS = {
   'SYS-A': 'Frame and chassis',
@@ -99,13 +100,24 @@ const gearButtons = ['N', 1, 2, 3, 4, 5, 6].map((g) => {
   return b;
 });
 const runBtn = document.getElementById('run');
-runBtn.addEventListener('click', () => {
+const audio = new EngineAudio();
+if (import.meta.env.DEV) window.kv650audio = audio;
+runBtn.addEventListener('click', async () => {
   if (!viewer.rig) return;
   const st = viewer.rig.state;
   st.running = !st.running;
-  runBtn.textContent = st.running ? 'Stop engine' : 'Start engine';
   runBtn.setAttribute('aria-pressed', String(st.running));
+  // The click is the user gesture browsers need before they allow sound.
+  if (st.running) {
+    try {
+      await audio.start();
+    } catch (err) {
+      console.warn('Engine sound unavailable:', err);
+    }
+  }
 });
+document.getElementById('sound').addEventListener('change', (e) => audio.setMuted(!e.target.checked));
+document.getElementById('volume').addEventListener('input', (e) => audio.setVolume(Number(e.target.value)));
 const bind = (id, fn) => document.getElementById(id).addEventListener('input', (e) => viewer.rig && fn(Number(e.target.value)));
 bind('rpm', (v) => { viewer.rig.state.rpm = v; });
 bind('front', (v) => { viewer.rig.state.front = v / 1000; });
@@ -115,8 +127,11 @@ document.getElementById('slowmo').addEventListener('change', (e) => viewer.rig &
 const rpmOut = document.getElementById('rpm-out');
 const gearOut = document.getElementById('gear-out');
 const kmhOut = document.getElementById('kmh-out');
+const RUN_LABELS = { off: 'Start engine', cranking: 'Starting…', running: 'Stop engine', stopping: 'Start engine' };
 viewer.onTick = (r) => {
-  rpmOut.textContent = Math.round(r.rpm);
+  audio.update(viewer.rig.engine, r.kmh);
+  runBtn.textContent = RUN_LABELS[r.mode];
+  rpmOut.textContent = Math.round(r.rpm / 10) * 10;
   gearOut.textContent = r.gear || 'N';
   kmhOut.textContent = Math.round(r.kmh);
 };
