@@ -20,6 +20,8 @@ const CUTAWAY_HIDE = [
   'SYS-E_03_side_panel_left', 'SYS-E_09_side_covers', 'SYS-E_13_lower_cowl', 'SYS-F_09_rider_footrest_right',
 ];
 
+const AO_SCALE = 0.5;
+
 // X-ray also turns the rest of the bodywork and the seat see-through.
 const XRAY_EXTRA = [
   'SYS-E_04_front_cowling', 'SYS-E_05_windscreen', 'SYS-E_06_headlights', 'SYS-E_07_front_fender',
@@ -97,6 +99,10 @@ export class Viewer {
     composer.addPass(new RenderPass(scene, camera));
     this.gtao = new GTAOPass(scene, camera, 1, 1);
     this.gtao.blendIntensity = 0.85;
+    // AO is soft, so render it at half resolution: at full size it halved the frame rate on a
+    // 1620 x 900 canvas (31 fps against 68 without AO). The blend step upsamples it.
+    const setAoSize = this.gtao.setSize.bind(this.gtao);
+    this.gtao.setSize = (w, h) => setAoSize(Math.max(1, Math.round(w * AO_SCALE)), Math.max(1, Math.round(h * AO_SCALE)));
     composer.addPass(this.gtao);
     this.outline = new OutlinePass(new THREE.Vector2(1, 1), scene, camera);
     this.outline.edgeStrength = 4;
