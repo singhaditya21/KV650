@@ -2,7 +2,7 @@
 
 An interactive 3D engineering visualizer and configurator for the **Kawasaki Versys 650 (KLE650H)**, built to run in the browser with Three.js and WebGL.
 
-> **Status: planning.** This repository has no application code yet. This README records the scope agreed so far. Development hasn't started.
+> **Status: planning.** This repository has no application code yet. This README records the scope agreed so far, and [PLAN.md](PLAN.md) covers how it will be built. Development hasn't started.
 
 > **Disclaimer:** This is an unofficial personal project. It isn't affiliated with, endorsed by, or sponsored by Kawasaki Heavy Industries or India Kawasaki Motors. Specifications, prices and part data are reference values to be checked against official sources.
 
@@ -48,22 +48,16 @@ The v1 blockout looks far from realistic. These are the five gaps to close:
 
 ## Tech stack
 
-- **Three.js / WebGL** for rendering, with post-processing passes from the Three.js examples
+- **Blender**, driven by Python scripts, for every 3D model. All parts are modelled from scratch.
+- **Three.js / WebGL**, built with Vite, to render the exported `.glb` models
 - **Web Audio API** for engine sound
-- **Plain HTML, CSS and JavaScript** in one `index.html` to start, with no build step
 
-## Does this project use Blender?
+## How the models are made
 
-**The app itself doesn't need Blender.** It runs entirely in the browser, and the v1 and v2 geometry is generated in code.
+The target is photorealism. Every part is modelled from scratch in Blender by Python scripts in this repo, using detailed photos as reference. The scripts export an optimized `.glb` that the web app loads. Blender is only needed to build the models; the app doesn't depend on it.
 
-**Blender comes in only if you want realistic models.** Photorealism needs `.glb` meshes, and Blender is the free tool for that:
-
-- Model or clean up the motorcycle and its parts, or import CAD and convert it.
-- Bake normal and ambient-occlusion maps, and author PBR textures.
-- Export to `.glb` / `.gltf`, which the app's loader reads.
-
-So Blender would be part of the asset pipeline. It wouldn't be part of the codebase or a runtime dependency.
+See [PLAN.md](PLAN.md) for the full build plan.
 
 ## Repository layout
 
-Nothing yet besides this README.
+Nothing yet besides this README and [PLAN.md](PLAN.md).
