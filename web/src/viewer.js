@@ -10,6 +10,7 @@ import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutlinePass } from 'three/examples/jsm/postprocessing/OutlinePass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { Rig } from './rig.js';
 
 // Parts hidden in cutaway mode: engine cases and everything that hides the internals.
 const CUTAWAY_HIDE = [
@@ -138,9 +139,11 @@ export class Viewer {
       }
       const x = o.userData;
       if (x && x.bom_code && !this.parts.has(x.bom_code)) {
+        o.updateMatrix();
+        o.matrixAutoUpdate = false;           // transforms are composed each frame (explode x animation)
         this.parts.set(x.bom_code, {
           object: o,
-          base: o.position.clone(),
+          base: o.matrix.clone(),
           dir: new THREE.Vector3(...(x.explode_dir || [0, 0, 0])),
           dist: x.explode_dist || 0,
           extras: x,
@@ -149,12 +152,23 @@ export class Viewer {
     });
     this.scene.add(root);
     this.root = root;
+    this.rig = new Rig(this.parts);
     return this.parts;
   }
 
-  setExplode(t) {
-    for (const p of this.parts.values()) {
-      p.object.position.copy(p.base).addScaledVector(p.dir, p.dist * t);
+  setExplode(t) { this.explodeT = t; }
+
+  _applyTransforms(anim) {
+    const t = this.explodeT || 0;
+    const tmp = new THREE.Matrix4();
+    for (const [code, p] of this.parts) {
+      const m = p.object.matrix;
+      if (t) m.makeTranslation(p.dir.x * p.dist * t, p.dir.y * p.dist * t, p.dir.z * p.dist * t);
+      else m.identity();
+      const a = anim.get(code);
+      if (a) m.multiply(a);
+      m.multiply(tmp.copy(p.base));
+      p.object.matrixWorldNeedsUpdate = true;
     }
   }
 
@@ -215,6 +229,13 @@ export class Viewer {
   }
 
   _frame() {
+    const now = performance.now();
+    const dt = Math.min(0.1, (now - (this._last || now)) / 1000);
+    this._last = now;
+    if (this.rig) {
+      this._applyTransforms(this.rig.update(dt));
+      this.onTick?.(this.rig.readouts());
+    }
     if (this.tween) {
       const tw = this.tween;
       const t = Math.min(1, (performance.now() - tw.t0) / tw.ms);

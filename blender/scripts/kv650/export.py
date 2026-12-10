@@ -25,6 +25,9 @@ def export_glb(path, objects):
     for obj in objects:
         saved[obj.name] = tuple(obj["explode_dir"])
         obj["explode_dir"] = to_gltf(obj["explode_dir"])
+        # The pivot, stated explicitly: after mesh quantization a node's transform
+        # also carries dequantization offsets, so it is not a reliable pivot.
+        obj["pivot_gltf"] = to_gltf(obj.matrix_world.translation)
         # Triangulate on export only, so the exporter can compute tangents for
         # every part (n-gon caps otherwise block them). Smooth normals are kept.
         tri = obj.modifiers.new("ExportTriangulate", "TRIANGULATE")
@@ -50,6 +53,7 @@ def export_glb(path, objects):
     finally:
         for obj in objects:
             obj["explode_dir"] = saved[obj.name]
+            del obj["pivot_gltf"]
         for obj, tri in added:
             obj.modifiers.remove(tri)
     return path

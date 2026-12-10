@@ -1,0 +1,207 @@
+// Animation rig: engine, drivetrain, suspension and steering, driven by the
+// metadata the Blender pipeline exports on each part (glTF extras).
+//
+// glTF space: +X rider's left, +Y up, +Z forwards. A positive rotation about
+// +X turns "up" towards "forwards", the direction the wheels and crank turn.
+import * as THREE from 'three';
+
+const X = new THREE.Vector3(1, 0, 0);
+const DEG = Math.PI / 180;
+
+// Blender-space "x,y,z" metadata -> glTF vector.
+function blenderVec(s) {
+  const [x, y, z] = s.split(',').map(Number);
+  return new THREE.Vector3(x, z, -y);
+}
+function vec(s) { return new THREE.Vector3(...s.split(',').map(Number)); }
+
+const rotAbout = (point, axis, angle) =>
+  new THREE.Matrix4().makeTranslation(point.x, point.y, point.z)
+    .multiply(new THREE.Matrix4().makeRotationAxis(axis, angle))
+    .multiply(new THREE.Matrix4().makeTranslation(-point.x, -point.y, -point.z));
+const move = (v) => new THREE.Matrix4().makeTranslation(v.x, v.y, v.z);
+
+// Parts that steer with the yokes; the first group is unsprung (moves with the fork travel).
+const FRONT_UNSPRUNG = ['SYS-B_03_fork_inner_right', 'SYS-B_04_fork_inner_left', 'SYS-C_01_front_wheel',
+  'SYS-C_02_front_tyre', 'SYS-C_03_front_disc_right', 'SYS-C_04_front_disc_left', 'SYS-C_05_front_caliper_right',
+  'SYS-C_06_front_caliper_left', 'SYS-C_07_front_axle', 'SYS-E_07_front_fender'];
+const FRONT_SPINS = ['SYS-C_01_front_wheel', 'SYS-C_02_front_tyre', 'SYS-C_03_front_disc_right', 'SYS-C_04_front_disc_left'];
+const STEERED_SPRUNG = ['SYS-B_01_fork_outer_right', 'SYS-B_02_fork_outer_left', 'SYS-B_05_lower_yoke', 'SYS-B_06_top_yoke'];
+const REAR_UNSPRUNG = ['SYS-A_02_swingarm', 'SYS-A_04_chain_adjusters', 'SYS-A_05_chain_slider', 'SYS-C_08_rear_wheel',
+  'SYS-C_09_rear_tyre', 'SYS-C_10_rear_disc', 'SYS-C_11_rear_caliper', 'SYS-C_12_rear_axle', 'SYS-D_11_rear_sprocket'];
+const REAR_SPINS = ['SYS-C_08_rear_wheel', 'SYS-C_09_rear_tyre', 'SYS-C_10_rear_disc', 'SYS-D_11_rear_sprocket'];
+
+export class Rig {
+  constructor(parts) {
+    this.parts = parts;
+    this.state = { crank: 0, rpm: 1200, gear: 0, running: false, timeScale: 0.02, front: 0, rear: 0, steer: 0 };
+    const p = (code) => parts.get(code);
+    // Pivots come from metadata: node transforms also hold mesh-quantization offsets.
+    const pos = (code) => new THREE.Vector3(...p(code).extras.pivot_gltf);
+    // Needs a model exported with pivots in its metadata; older builds leave the rig off.
+    this.ok = ['SYS-D_19_crankshaft', 'SYS-A_02_swingarm', 'SYS-B_05_lower_yoke']
+      .every((c) => parts.has(c) && Array.isArray(parts.get(c).extras.pivot_gltf));
+    if (!this.ok) return;
+    this.pos = pos;
+
+    // Engine geometry.
+    this.crankC = pos('SYS-D_19_crankshaft');
+    const piston = p('SYS-D_22_piston_right').extras;
+    this.cylAxis = vec(piston.slide_axis_gltf).normalize();
+    this.cylFwd = new THREE.Vector3().crossVectors(X, this.cylAxis).normalize();     // up -> forwards
+    this.R = p('SYS-D_19_crankshaft').extras.stroke_mm / 2000;
+    this.L = p('SYS-D_20_con_rod_right').extras.rod_length_mm / 1000;
+    this.cyl = [0, 1].map((k) => {
+      const side = k === 0 ? 'right' : 'left';
+      const rod = p(`SYS-D_${20 + k}_con_rod_${side}`);
+      const pin0 = pos(`SYS-D_${20 + k}_con_rod_${side}`);
+      return {
+        phase: k * 180,
+        x: pin0.x - this.crankC.x,
+        rod: `SYS-D_${20 + k}_con_rod_${side}`,
+        piston: `SYS-D_${22 + k}_piston_${side}`,
+        pin0,
+        small0: blenderVec(rod.extras.small_end),
+        valves: {
+          intake: { code: `SYS-D_${26 + 2 * k}_valves_intake_${side}` },
+          exhaust: { code: `SYS-D_${27 + 2 * k}_valves_exhaust_${side}` },
+        },
+      };
+    });
+    for (const c of this.cyl) {
+      for (const v of Object.values(c.valves)) v.axis = vec(p(v.code).extras.lift_axis_gltf).normalize();
+    }
+    const cam = p('SYS-D_24_intake_camshaft').extras;
+    this.lobeLift = (cam.lobe_lift_mm || 8.5) / 1000;
+    this.peak = { intake: cam.peak_lift_crank_deg, exhaust: p('SYS-D_25_exhaust_camshaft').extras.peak_lift_crank_deg };
+
+    // Drivetrain ratios (all official: primary 88/42, gearbox, final 46/15).
+    this.primary = p('SYS-D_31_clutch').extras.primary_teeth / p('SYS-D_19_crankshaft').extras.primary_teeth;
+    this.gears = Object.fromEntries(
+      p('SYS-D_33_countershaft').extras.ratios.split(', ').map((s) => {
+        const [g, t] = s.split(':');
+        const [driven, drive] = t.split('/').map(Number);
+        return [Number(g), driven / drive];
+      }),
+    );
+    this.final = p('SYS-D_11_rear_sprocket').extras.teeth / p('SYS-D_10_front_sprocket').extras.teeth;
+    this.rearR = p('SYS-C_09_rear_tyre').extras.outer_diameter_mm / 2000;
+    this.frontR = p('SYS-C_02_front_tyre').extras.outer_diameter_mm / 2000;
+
+    // Chassis geometry.
+    this.steerP = pos('SYS-B_05_lower_yoke');
+    this.steerAxis = pos('SYS-B_06_top_yoke').sub(this.steerP).normalize();
+    this.pivot = pos('SYS-A_02_swingarm');
+    this.rearAxle = pos('SYS-C_08_rear_wheel');
+    this.frontAxle = pos('SYS-C_01_front_wheel');
+    this.swingLen = this.rearAxle.distanceTo(this.pivot);
+    this.shockUpper = pos('SYS-B_07_rear_shock');
+    this.shockLower = blenderVec(p('SYS-A_02_swingarm').extras.shock_lower_mount);
+    this.wheelAngle = { front: 0, rear: 0 };
+  }
+
+  // Valve lift (m) for a cylinder at a crank angle: follows the cam lobe profile.
+  lift(kind, cyl, crankDeg) {
+    let d = (crankDeg - cyl.phase - this.peak[kind]) / 2;      // cam degrees from peak lift
+    d = ((d + 180) % 360 + 360) % 360 - 180;
+    const c = Math.cos(d * DEG);
+    return c > 0 ? this.lobeLift * c ** 3 : 0;
+  }
+
+  // Piston pin distance from the crank along the cylinder axis.
+  pinDist(theta) {
+    return this.R * Math.cos(theta) + Math.sqrt(this.L ** 2 - (this.R * Math.sin(theta)) ** 2);
+  }
+
+  readouts() {
+    const s = this.state;
+    const wheelRpm = s.gear ? s.rpm / this.primary / this.gears[s.gear] / this.final : 0;
+    return { rpm: s.rpm, gear: s.gear, kmh: s.running ? wheelRpm * 2 * Math.PI * this.rearR * 60 / 1000 : 0 };
+  }
+
+  update(dt) {
+    if (!this.ok) return new Map();
+    const s = this.state;
+    if (s.running) {
+      const dTheta = (s.rpm / 60) * 360 * dt * s.timeScale;       // degrees
+      s.crank = (s.crank + dTheta) % 7200;
+      if (s.gear) {
+        const wheelDeg = dTheta / this.primary / this.gears[s.gear] / this.final;
+        this.wheelAngle.rear += wheelDeg * DEG;
+        this.wheelAngle.front += wheelDeg * DEG * (this.rearR / this.frontR);
+      }
+    }
+    const m = new Map();
+    const th = s.crank * DEG;
+    const pos = this.pos;
+
+    // Engine.
+    m.set('SYS-D_19_crankshaft', rotAbout(this.crankC, X, th));
+    for (const c of this.cyl) {
+      const local = th - c.phase * DEG;                    // angle from this cylinder's TDC
+      const pin = this.crankC.clone().add(new THREE.Vector3(c.x, 0, 0))
+        .addScaledVector(this.cylAxis, this.R * Math.cos(local)).addScaledVector(this.cylFwd, this.R * Math.sin(local));
+      const small = this.crankC.clone().add(new THREE.Vector3(c.x, 0, 0)).addScaledVector(this.cylAxis, this.pinDist(local));
+      const small0 = c.small0;
+      const ang = (a, b) => Math.atan2(b.z - a.z, b.y - a.y);
+      m.set(c.piston, move(small.clone().sub(small0)));
+      m.set(c.rod, move(pin.clone().sub(c.pin0)).multiply(rotAbout(c.pin0, X, ang(pin, small) - ang(c.pin0, small0))));
+      for (const [kind, v] of Object.entries(c.valves)) {
+        // Valves move down into the cylinder, against their stem axis.
+        m.set(v.code, move(v.axis.clone().multiplyScalar(-this.lift(kind, c, s.crank))));
+      }
+    }
+    for (const code of ['SYS-D_24_intake_camshaft', 'SYS-D_25_exhaust_camshaft']) {
+      m.set(code, rotAbout(pos(code), X, th / 2));
+    }
+    const clutchC = pos('SYS-D_31_clutch');
+    const mainAngle = -th / this.primary;
+    m.set('SYS-D_31_clutch', rotAbout(clutchC, X, mainAngle));
+    m.set('SYS-D_32_mainshaft', rotAbout(clutchC, X, mainAngle));
+    const outC = pos('SYS-D_33_countershaft');
+    const counter = s.gear ? th / this.primary / this.gears[s.gear] : 0;
+    m.set('SYS-D_33_countershaft', rotAbout(outC, X, counter));
+    m.set('SYS-D_10_front_sprocket', rotAbout(outC, X, counter));
+    m.set('SYS-D_34_balancer', rotAbout(pos('SYS-D_34_balancer'), X, -th));
+
+    // Rear suspension: the swingarm turns about its pivot so the axle rises by the travel.
+    const swing = Math.asin(Math.min(0.99, s.rear / this.swingLen));
+    const R_swing = rotAbout(this.pivot, X, -swing * Math.sign(this.rearAxle.z - this.pivot.z || -1));
+    for (const code of REAR_UNSPRUNG) {
+      let mat = R_swing.clone();
+      if (REAR_SPINS.includes(code)) mat.multiply(rotAbout(this.rearAxle, X, this.wheelAngle.rear));
+      m.set(code, mat);
+    }
+    // Shock: re-aim from its fixed upper eye to the moved lower eye, and squash the spring.
+    const lower = this.shockLower.clone().applyMatrix4(R_swing);
+    const d0 = this.shockLower.clone().sub(this.shockUpper);
+    const d1 = lower.clone().sub(this.shockUpper);
+    const q = new THREE.Quaternion().setFromUnitVectors(d0.clone().normalize(), d1.clone().normalize());
+    const R_shock = move(this.shockUpper).multiply(new THREE.Matrix4().makeRotationFromQuaternion(q)).multiply(move(this.shockUpper.clone().negate()));
+    m.set('SYS-B_07_rear_shock', R_shock);
+    // The rod and lower eye follow the lower eye: re-aimed with the body, then slid onto the eye.
+    const aimedLower = this.shockLower.clone().applyMatrix4(R_shock);
+    m.set('SYS-B_10_rear_shock_lower', move(lower.clone().sub(aimedLower)).multiply(R_shock));
+    m.set('SYS-B_09_preload_adjuster', new THREE.Matrix4());
+    const f = d1.length() / d0.length();
+    const a = d0.clone().normalize();
+    const S = new THREE.Matrix4().set(                  // scale by f along a, about the upper eye
+      1 + (f - 1) * a.x * a.x, (f - 1) * a.x * a.y, (f - 1) * a.x * a.z, 0,
+      (f - 1) * a.y * a.x, 1 + (f - 1) * a.y * a.y, (f - 1) * a.y * a.z, 0,
+      (f - 1) * a.z * a.x, (f - 1) * a.z * a.y, 1 + (f - 1) * a.z * a.z, 0,
+      0, 0, 0, 1);
+    m.set('SYS-B_08_rear_shock_spring', R_shock.clone().multiply(move(this.shockUpper)).multiply(S).multiply(move(this.shockUpper.clone().negate())));
+
+    // Front: steer about the steering axis; the unsprung end also slides up the fork.
+    const R_steer = rotAbout(this.steerP, this.steerAxis, s.steer * DEG);
+    for (const code of STEERED_SPRUNG) m.set(code, R_steer.clone());
+    for (const [code, part] of this.parts) if (part.extras.steers) m.set(code, R_steer.clone());
+    const T_fork = move(this.steerAxis.clone().multiplyScalar(s.front));
+    for (const code of FRONT_UNSPRUNG) {
+      const mat = R_steer.clone().multiply(T_fork);
+      if (FRONT_SPINS.includes(code)) mat.multiply(rotAbout(this.frontAxle, X, this.wheelAngle.front));
+      m.set(code, mat);
+    }
+    return m;
+  }
+}

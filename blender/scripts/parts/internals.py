@@ -16,8 +16,8 @@ Checks:
     give a 91 mm clutch basket radius, just inside the clutch cover's 92 mm dome;
   - every gearbox pair meshes at the mainshaft-countershaft spacing.
 
-Shown at crank angle 0: right cylinder at top dead centre, left at bottom
-dead centre, all valves closed. Metadata carries what the web app needs to
+Shown at crank angle 0: right cylinder at top dead centre on compression,
+left at bottom dead centre; cam lobes are phased to the valve timing. Metadata carries what the web app needs to
 animate it (axes, rod length, phase, speed ratios).
 """
 
@@ -44,6 +44,12 @@ CLUTCH = Vector((0.0, *refs.CLUTCH))
 OUTPUT = Vector((0.0, *refs.OUTPUT_SHAFT))
 BALANCER = C + Vector((0.0, -0.085, -0.053))               # 100 mm from the crank
 PRIMARY_X, BALANCE_X, CAM_CHAIN_X = -0.090, -0.060, 0.082
+
+# Valve timing (estimates): crank angle of peak lift, measured from the right
+# cylinder's compression TDC (crank angle 0). The left cylinder runs PHASE
+# degrees later. Lift follows the lobe: LOBE_LIFT * max(0, cos(cam offset))^3.
+PEAK_LIFT_CRANK_DEG = {"exhaust": 260.0, "intake": 460.0}
+LOBE_LIFT = 0.0085
 
 
 def build():
@@ -204,7 +210,7 @@ def _cam_point(f_sign):
 
 
 def _lobe(name, centre, x, nose_dir, width=0.014):
-    base, lift = 0.0165, 0.0085
+    base, lift = 0.0165, LOBE_LIFT
     a_n = math.atan2(nose_dir.z, nose_dir.y)
     pts = []
     for i in range(48):
@@ -226,11 +232,15 @@ def _camshafts():
     for idx, (name, f_sign) in ((24, ("intake", -1)), (25, ("exhaust", 1))):
         c = _cam_point(f_sign)
         pieces = [_disc_x(f"{name}_cam_shaft", 0.011, -0.105, CAM_CHAIN_X + 0.006, c, 24)]
-        # Lobes point away from the valves (valves closed at this pose).
-        away = -AXIS
+        # Each lobe is phased so its nose meets the valve at that valve's peak lift.
+        # The cam turns at half crank speed in the crank's direction (+X), so at
+        # crank angle 0 the nose sits PEAK/2 behind the valve direction.
+        to_valve = -_valve_axis(f_sign)
         for k in range(2):
+            peak = PEAK_LIFT_CRANK_DEG[name] + PHASE[k]
+            nose = Matrix.Rotation(-math.radians(peak / 2), 3, "X") @ to_valve
             for s in (-1, 1):
-                pieces.append(_lobe(f"{name}_lobe_{k}_{s}", c, CYL_X[k] + s * 0.0165, away))
+                pieces.append(_lobe(f"{name}_lobe_{k}_{s}", c, CYL_X[k] + s * 0.0165, nose))
         pieces = [geom.material(p, _steel()) for p in pieces]
         pieces.append(geom.material(gear(f"{name}_cam_sprocket", 36, 0.038, 0.008, c, CAM_CHAIN_X),
                                     _steel()))
@@ -239,6 +249,7 @@ def _camshafts():
         parts.register(cam, SYSTEM, idx, f"{name}_camshaft", f"{name.title()} camshaft",
                        pivot=tuple(c), explode_dir=tuple(AXIS * 1.0 + FWD * f_sign * 0.5), explode_dist=0.35,
                        rotation_axis="1,0,0", speed_ratio=0.5, sprocket_teeth=36,
+                       peak_lift_crank_deg=PEAK_LIFT_CRANK_DEG[name], lobe_lift_mm=LOBE_LIFT * 1000,
                        assumed="Lobe profile, lift and phasing")
 
 

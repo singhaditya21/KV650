@@ -17,9 +17,10 @@ const LABELS = {
   capacity_l: 'Capacity (L)', seat_height_mm: 'Seat height (mm)', note: 'Note',
 };
 // 'name' is added by Three's GLTFLoader (the node's original name) and repeats the code.
-const HIDDEN = new Set(['bom_code', 'system', 'title', 'explode_dir', 'explode_dist', 'assumed', 'name']);
+const HIDDEN = new Set(['bom_code', 'system', 'title', 'explode_dir', 'explode_dist', 'assumed', 'name', 'pivot_gltf']);
 
 const viewer = new Viewer(document.getElementById('viewport'));
+if (import.meta.env.DEV) window.kv650 = viewer;   // console access for checks during development
 const status = document.getElementById('status');
 const list = document.getElementById('parts');
 const card = document.getElementById('card');
@@ -36,6 +37,44 @@ for (const name of Object.keys(CAMERAS)) {
 document.getElementById('explode').addEventListener('input', (e) => viewer.setExplode(Number(e.target.value)));
 document.getElementById('cutaway').addEventListener('change', (e) => viewer.setCutaway(e.target.checked));
 document.getElementById('ao').addEventListener('change', (e) => viewer.setAO(e.target.checked));
+
+// Dyno panel: drives the rig's state. Ranges follow the spec sheet (travel, steering lock).
+const gearsEl = document.getElementById('gears');
+const gearButtons = ['N', 1, 2, 3, 4, 5, 6].map((g) => {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.textContent = g;
+  b.setAttribute('aria-pressed', String(g === 'N'));
+  b.addEventListener('click', () => {
+    if (!viewer.rig) return;
+    viewer.rig.state.gear = g === 'N' ? 0 : g;
+    gearButtons.forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+  });
+  gearsEl.appendChild(b);
+  return b;
+});
+const runBtn = document.getElementById('run');
+runBtn.addEventListener('click', () => {
+  if (!viewer.rig) return;
+  const st = viewer.rig.state;
+  st.running = !st.running;
+  runBtn.textContent = st.running ? 'Stop engine' : 'Start engine';
+  runBtn.setAttribute('aria-pressed', String(st.running));
+});
+const bind = (id, fn) => document.getElementById(id).addEventListener('input', (e) => viewer.rig && fn(Number(e.target.value)));
+bind('rpm', (v) => { viewer.rig.state.rpm = v; });
+bind('front', (v) => { viewer.rig.state.front = v / 1000; });
+bind('rear', (v) => { viewer.rig.state.rear = v / 1000; });
+bind('steer', (v) => { viewer.rig.state.steer = v; });
+document.getElementById('slowmo').addEventListener('change', (e) => viewer.rig && (viewer.rig.state.timeScale = Number(e.target.value)));
+const rpmOut = document.getElementById('rpm-out');
+const gearOut = document.getElementById('gear-out');
+const kmhOut = document.getElementById('kmh-out');
+viewer.onTick = (r) => {
+  rpmOut.textContent = Math.round(r.rpm);
+  gearOut.textContent = r.gear || 'N';
+  kmhOut.textContent = Math.round(r.kmh);
+};
 
 function label(key) {
   return LABELS[key] || key.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());

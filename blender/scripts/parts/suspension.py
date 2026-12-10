@@ -235,8 +235,12 @@ def _rear_shock():
     seat = geom.cylinder_between("shock_lower_seat", at(length - 0.050), at(length - 0.040), 0.034, segments=32)
     clevis = geom.cylinder_between("shock_clevis", at(length - 0.042), at(length - 0.006), 0.016, segments=24)
     eye_l = geom.cylinder("shock_eye_lower", 0.015, 0.026, segments=24, center=tuple(lower))
-    pieces = [geom.material(o, black) for o in (eye_u, body, collar, seat, clevis, eye_l)]
-    pieces.append(geom.material(rod, materials.get("chrome")))
+    # Two telescoping halves: the body (upper eye, damper body, collar, hose) and
+    # the lower half (rod, lower spring seat, clevis, lower eye). The rod slides
+    # into the body as the shock compresses.
+    pieces = [geom.material(o, black) for o in (eye_u, body, collar)]
+    lower_pieces = [geom.material(o, black) for o in (seat, clevis, eye_l)]
+    lower_pieces.append(geom.material(rod, materials.get("chrome")))
     # Hose from the body to the remote preload adjuster (traced: a silver unit
     # just forward of the shock's top, around Y 0.156, Z 0.676).
     knob_centre = upper + Vector((-0.040, 0.030, -0.018))
@@ -251,6 +255,12 @@ def _rear_shock():
                    travel_mm=round(refs.REAR_TRAVEL * 1000),
                    eye_to_eye_mm=round(length * 1000),
                    assumed="Body and spring sizes")
+    shock_lower = geom.join(lower_pieces, "rear_shock_lower")
+    geom.smooth(shock_lower, 40)
+    parts.register(shock_lower, SYSTEM, 10, "rear_shock_lower", "Rear shock rod and lower eye",
+                   pivot=tuple(lower), explode_dir=(-1, 0.3, 0.2), explode_dist=0.30,
+                   note="Slides into the shock body as the suspension compresses",
+                   assumed="Rod and clevis sizes")
 
     # Spring: a helix between the collar and the lower seat.
     coils, wire, r_coil = 7.0, 0.0055, 0.030

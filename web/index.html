@@ -24,6 +24,29 @@
           <label class="toggle"><input id="cutaway" type="checkbox" /> Cutaway</label>
           <label class="toggle"><input id="ao" type="checkbox" checked /> Ambient occlusion</label>
         </div>
+        <section id="dyno" aria-label="Engine and chassis">
+          <div class="readouts">
+            <div><span id="rpm-out">1200</span><small>rpm</small></div>
+            <div><span id="gear-out">N</span><small>gear</small></div>
+            <div><span id="kmh-out">0</span><small>km/h</small></div>
+          </div>
+          <div class="row">
+            <button id="run" type="button">Start engine</button>
+            <label>Speed
+              <select id="slowmo">
+                <option value="1">Real time</option>
+                <option value="0.1">1/10</option>
+                <option value="0.02" selected>1/50</option>
+                <option value="0.005">1/200</option>
+              </select>
+            </label>
+          </div>
+          <label class="slider">RPM <input id="rpm" type="range" min="1200" max="10500" step="50" value="1200" /></label>
+          <div class="row gears" id="gears" role="group" aria-label="Gear"></div>
+          <label class="slider">Front travel <input id="front" type="range" min="0" max="150" step="1" value="0" /></label>
+          <label class="slider">Rear travel <input id="rear" type="range" min="0" max="145" step="1" value="0" /></label>
+          <label class="slider">Steering <input id="steer" type="range" min="-35" max="35" step="1" value="0" /></label>
+        </section>
         <section id="card" hidden aria-live="polite"></section>
         <div id="status">Loading model…</div>
       </main>
