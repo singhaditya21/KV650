@@ -63,47 +63,211 @@ def _yz(d, f):
     return CRANK + CYL_AXIS * d + CYL_FWD * f
 
 
-# ---------------------------------------------------------------- crankcase
+# ---------------------------------------------------------------- crankcase & oil pan (Fiches E1411, E1434)
 
 def _crankcase():
+    """Horizontally split upper & lower crankcase, internal bearing retainer, breather,
+    spin-on oil filter and finned oil pan assembly (Kawasaki fiches E1411 & E1434)."""
     p_front_base = _yz(BLOCK_BASE, 0.062)
     p_rear_base = _yz(BLOCK_BASE, -0.062)
-    # Side profile (Y, Z): upper and lower case halves with the oil pan.
-    outline = [(0.105, 0.545), (0.125, 0.500), (0.130, 0.400), (0.100, 0.300),
-               (0.050, 0.245), (-0.050, 0.215), (-0.170, 0.215), (-0.215, 0.255),
-               (-0.235, 0.330), (-0.215, 0.430), (p_front_base.y, p_front_base.z),
-               (p_rear_base.y, p_rear_base.z), (0.000, 0.535)]
-    # The rear of the case is narrower on the left, where the front sprocket sits.
+    split_z = refs.CRANK[1]
     rear_left = 0.072
-    case = geom.prism("crankcase_main", outline, (CASE_RIGHT + rear_left) / 2, rear_left - CASE_RIGHT)
-    front_outline = [(y, z) for y, z in outline if y < 0.03] + [(0.03, 0.22), (0.03, 0.52)]
-    front_outline = geom.convex_hull([(y, z) for y, z in front_outline])
-    left_front = geom.prism("crankcase_left_front", front_outline, (rear_left + CASE_LEFT) / 2,
-                            CASE_LEFT - rear_left)
-    pieces = []
-    for p in (case, left_front):
-        geom.bevel(p, 0.010, segments=3, angle_deg=40)
+
+    upper_outline = [
+        (0.115, split_z), (0.128, 0.440), (0.118, 0.520), (0.098, 0.545),
+        (0.000, 0.535), (p_rear_base.y, p_rear_base.z), (p_front_base.y, p_front_base.z),
+        (-0.220, 0.430), (-0.232, split_z),
+    ]
+    lower_outline = [
+        (0.115, split_z), (-0.232, split_z), (-0.228, 0.330), (-0.205, 0.270),
+        (-0.165, 0.250), (0.055, 0.250), (0.102, 0.305),
+    ]
+
+    up_main = geom.prism("crankcase_upper_main", upper_outline, (CASE_RIGHT + rear_left) / 2, rear_left - CASE_RIGHT)
+    up_lf = geom.prism("crankcase_upper_lf", geom.convex_hull(
+        [(y, z) for y, z in upper_outline if y < 0.03] + [(0.03, split_z), (0.03, 0.52)]),
+        (rear_left + CASE_LEFT) / 2, CASE_LEFT - rear_left)
+    for p in (up_main, up_lf):
+        geom.bevel(p, 0.008, segments=2, angle_deg=40)
         geom.apply_modifiers(p)
-        pieces.append(geom.material(p, _black()))
-    # Oil pan ribs underneath (diagram E1434) and the front engine mount lugs.
-    for k in range(4):
-        rib = geom.box(f"oil_pan_rib_{k}", (0.006, 0.20, 0.010), center=(-0.06 + 0.04 * k, -0.11, 0.212))
-        pieces.append(geom.material(rib, _black()))
-    case = geom.join(pieces, "crankcase")
-    geom.smooth(case, 35)
-    parts.register(
-        case, SYSTEM, 1, "crankcase", "Crankcase and oil pan", pivot=(0.0, *refs.CRANK),
-        explode_dir=(0, 0, -1), explode_dist=0.25,
+    upper_case = geom.join([up_main, up_lf], "upper_crankcase_14001")
+    # Bore twin 83 mm cylinder deck openings into upper crankcase so cutaway/explosion shows real bores.
+    deck_bores = []
+    for s in (-1, 1):
+        b_cyl = geom.cylinder(f"cc_bore_{s}", refs.BORE / 2, 0.14, segments=32, axis="Z",
+                              center=(s * PITCH / 2, 0.0, 0.0))
+        _on_cylinder(b_cyl, BLOCK_BASE - 0.02)
+        deck_bores.append(b_cyl)
+    geom.boolean_difference(upper_case, deck_bores)
+
+    lo_main = geom.prism("crankcase_lower_main", lower_outline, (CASE_RIGHT + rear_left) / 2, rear_left - CASE_RIGHT)
+    lo_lf = geom.prism("crankcase_lower_lf", geom.convex_hull(
+        [(y, z) for y, z in lower_outline if y < 0.03] + [(0.03, 0.255), (0.03, split_z)]),
+        (rear_left + CASE_LEFT) / 2, CASE_LEFT - rear_left)
+    for p in (lo_main, lo_lf):
+        geom.bevel(p, 0.008, segments=2, angle_deg=40)
+        geom.apply_modifiers(p)
+    lower_case = geom.join([lo_main, lo_lf], "lower_crankcase_14001")
+
+    asm = parts.register_assembly(
+        SYSTEM, 1, "crankcase", "Crankcase halves, oil pan, strainer & oil filter assembly (fiches E1411 / E1434)",
+        pivot=(0.0, *refs.CRANK), explode_dir=(0, 0, -1), explode_dist=0.25,
         spec=f"{refs.DATA['engine']['type']}, {refs.DATA['engine']['displacement_cc']} cc, "
-             f"{refs.DATA['engine']['lubrication'].lower()}",
-        assumed="Case outline below the lower cowl and the case widths",
-    )
+             f"{refs.DATA['engine']['lubrication'].lower()}")
+    n = 0
+
+    def add(slug, title, obj, mat, direction, dist, **meta):
+        nonlocal n
+        n += 1
+        geom.smooth(obj, 34)
+        parts.register_component(asm, n, slug, title, obj, materials.get(mat) if mat else None,
+                                 explode_dir=tuple(direction), explode_dist=dist, **meta)
+
+    add("upper_crankcase", "Upper crankcase casting (14001-upper)", upper_case, "engine_black", (0, 0, 1), 0.08)
+    add("lower_crankcase", "Lower crankcase casting (14001-lower)", lower_case, "engine_black", (0, 0, -1), 0.08)
+
+    # 4 horizontal split-plane tubular alignment dowels (92043) & 8 crankcase clamping bolts (92153 / 92151).
+    dowel_pts = [(-0.088, -0.195), (0.088, -0.195), (-0.088, 0.085), (0.058, 0.085)]
+    for j, (dx, dy) in enumerate(dowel_pts):
+        dw = hw_lib.dowel_pin(f"cc_split_dowel_{j}", 0.010, 0.016, hollow=True)
+        hw_lib.place(dw, (dx, dy, split_z - 0.008), (0, 0, 1))
+        add(f"split_dowel_{j + 1}", f"Crankcase split alignment dowel {j + 1} (92043, 10 x 16 mm)",
+            dw, "bearing_steel", (0, 0, -1), 0.03)
+
+    case_bolts = [
+        (-0.068, -0.155, 0.008, 0.078), (0.068, -0.155, 0.008, 0.078),
+        (-0.068, -0.035, 0.008, 0.078), (0.068, -0.035, 0.008, 0.078),
+        (-0.082, 0.045, 0.008, 0.068), (0.052, 0.045, 0.008, 0.068),
+        (-0.095, -0.215, 0.006, 0.045), (0.095, -0.215, 0.006, 0.045),
+    ]
+    for j, (bx, by, bd, blen) in enumerate(case_bolts):
+        cb = hw_lib.hex_bolt(f"cc_main_bolt_{j}", bd, blen, flange=True)
+        hw_lib.place(cb, (bx, by, 0.255), (0, 0, -1))
+        mm_d, mm_l = round(bd * 1000), round(blen * 1000)
+        add(f"case_bolt_{j + 1:02d}", f"Lower crankcase clamping bolt {j + 1} (92153, M{mm_d} x {mm_l})",
+            cb, "zinc_steel", (0, 0, -1), 0.16 + 0.01 * (j % 4))
+
+    # Right-side transmission bearing retainer plate (14055) + 4 x M6 flange bolts (92153A) (fiche E1411).
+    ret_pts = geom.convex_hull(geom.circle_points(0.072, 0.440, 0.036, 20)
+                               + geom.circle_points(0.010, 0.475, 0.032, 20))
+    ret_plate = geom.prism("bearing_retainer_14055", ret_pts, CASE_RIGHT - 0.003, 0.005)
+    geom.boolean_difference(ret_plate, [
+        geom.cylinder("br_c1", 0.022, 0.020, segments=24, axis="X", center=(CASE_RIGHT - 0.003, 0.072, 0.440)),
+        geom.cylinder("br_c2", 0.018, 0.020, segments=24, axis="X", center=(CASE_RIGHT - 0.003, 0.010, 0.475)),
+    ])
+    add("bearing_retainer_plate", "Transmission bearing retainer plate (14055)",
+        ret_plate, "zinc_steel", (-1, 0, 0), 0.13)
+    for j, (ry, rz) in enumerate(((0.098, 0.468), (0.095, 0.408), (-0.016, 0.502), (0.036, 0.415))):
+        rb = hw_lib.hex_bolt(f"br_bolt_{j}", 0.006, 0.018, flange=True, af=0.008)
+        hw_lib.place(rb, (CASE_RIGHT - 0.006, ry, rz), (-1, 0, 0))
+        add(f"retainer_bolt_{j + 1}", f"Bearing retainer bolt {j + 1} (92153A, M6 x 1.0 x 18)",
+            rb, "zinc_steel", (-1, 0, 0), 0.18 + 0.01 * j)
+
+    # Countershaft output radial lip oil seal (92049) on left side behind front sprocket.
+    out_seal = hw_lib.oil_seal("countershaft_seal_92049", 0.032, 0.052, 0.008)
+    hw_lib.place(out_seal, (rear_left + 0.001, *refs.OUTPUT_SHAFT), (1, 0, 0))
+    add("output_shaft_oil_seal", "Countershaft output oil seal (92049, 32 x 52 x 8 mm)",
+        out_seal, "rubber", (1, 0, 0), 0.14)
+
+    # Top crankcase labyrinth breather cover (16165) + 4 x M6 flange bolts (92154A) + hose (32155).
+    br_box = geom.box("breather_cover_16165", (0.068, 0.072, 0.022), center=(0.0, 0.055, 0.548))
+    geom.bevel(br_box, 0.003, segments=2)
+    geom.apply_modifiers(br_box)
+    add("breather_cover", "Crankcase breather labyrinth cover (16165)", br_box, "engine_black", (0, 0, 1), 0.14)
+    for j, (bx, by) in enumerate(((-0.028, 0.025), (0.028, 0.025), (-0.028, 0.085), (0.028, 0.085))):
+        bb = hw_lib.hex_bolt(f"breather_bolt_{j}", 0.006, 0.018, flange=True, af=0.008)
+        hw_lib.place(bb, (bx, by, 0.560), (0, 0, 1))
+        add(f"breather_bolt_{j + 1}", f"Breather cover bolt {j + 1} (92154A, M6 x 1.0 x 18)",
+            bb, "zinc_steel", (0, 0, 1), 0.20)
+
+    # Front-mounted spin-on oil filter cartridge (16097, 17.5 N.m) + M20 x 1.5 threaded union adapter.
+    filt_pos = Vector((0.048, -0.232, 0.305))
+    filt_dir = Vector((0.0, -0.94, -0.34)).normalized()
+    u_stud = hw_lib.stud("oil_filter_union", 0.020, 0.028)
+    hw_lib.place(u_stud, filt_pos, tuple(filt_dir))
+    add("oil_filter_union", "Oil filter threaded union adapter (M20 x 1.5)", u_stud, "zinc_steel", filt_dir, 0.14)
+
+    can = hw_lib._revolve("oil_filter_can", [
+        (0.010, 0.0), (0.033, 0.0), (0.034, 0.003), (0.034, 0.068),
+        (0.031, 0.073), (0.0, 0.073),
+    ], segments=36)
+    hw_lib.place(can, filt_pos + filt_dir * 0.004, tuple(filt_dir))
+    add("oil_filter", "Spin-on engine oil filter cartridge (16097, 17.5 N·m)",
+        can, "satin_black_frame", filt_dir, 0.24)
+
+    p_sw = hw_lib.hex_bolt("oil_pressure_sw_27010", 0.010, 0.016, flange=False, af=0.014)
+    hw_lib.place(p_sw, (CASE_RIGHT - 0.002, -0.150, 0.285), (-1, 0, 0))
+    add("oil_pressure_switch", "Oil pressure warning switch (27010)", p_sw, "brass", (-1, 0, 0), 0.16)
+
+    # ---------------- Fiche E1434: Finned oil pan (49034), gasket (11061), strainer (14043), drain plug (92066)
+    pan_z = 0.248
+    pan_bolts = [
+        (-0.088, -0.165), (-0.088, -0.095), (-0.088, -0.025), (-0.088, 0.045),
+        (0.088, -0.165), (0.088, -0.095), (0.088, -0.025), (0.088, 0.045),
+        (0.0, -0.185), (0.0, 0.062),
+    ]
+    pan_pts = geom.convex_hull([pt for px, py in pan_bolts for pt in geom.circle_points(px, py, 0.010, 10)])
+    pan_flange = geom.slab("oil_pan_flange", pan_pts, pan_z - 0.006, 0.012)
+    sump_well = geom.box("oil_pan_well", (0.145, 0.205, 0.034), center=(0.0, -0.060, 0.226))
+    geom.bevel(sump_well, 0.008, segments=2)
+    geom.apply_modifiers(sump_well)
+    ribs = [geom.box(f"oil_pan_rib_{k}", (0.005, 0.185, 0.009), center=(-0.054 + 0.036 * k, -0.060, 0.207))
+            for k in range(4)]
+    drain_boss = geom.cylinder("oil_drain_boss", 0.014, 0.020, segments=24, axis="X",
+                               center=(0.068, -0.130, 0.220))
+    pan = geom.join([pan_flange, sump_well, drain_boss] + ribs, "oil_pan_49034")
+    pan_holes = [geom.cylinder(f"op_bh_{i}", 0.0034, 0.026, segments=14, axis="Z", center=(px, py, pan_z - 0.006))
+                 for i, (px, py) in enumerate(pan_bolts)]
+    pan_holes.append(geom.cylinder("op_drain_bore", 0.006, 0.028, segments=18, axis="X", center=(0.072, -0.130, 0.220)))
+    geom.boolean_difference(pan, pan_holes)
+    add("oil_pan", "Finned semi-dry sump oil pan casting (49034)", pan, "engine_black", (0, 0, -1), 0.23)
+
+    # Matched perimeter oil-pan gasket (11061) with punched M6 bolt holes & sump opening.
+    op_gasket = geom.slab("oil_pan_gasket_11061", pan_pts, pan_z + 0.0005, 0.0009)
+    opg_cuts = [geom.cylinder(f"opg_h_{i}", 0.0034, 0.008, segments=14, axis="Z", center=(px, py, pan_z))
+                for i, (px, py) in enumerate(pan_bolts)]
+    geom.boolean_difference(op_gasket, opg_cuts)
+    geom.boolean_difference(op_gasket, [geom.box("opg_cav", (0.136, 0.190, 0.012), center=(0.0, -0.060, pan_z))])
+    add("oil_pan_gasket", "Oil pan perimeter gasket (11061)", op_gasket, "gasket_paper", (0, 0, -1), 0.14)
+
+    # Conical oil pickup strainer (14043), baffle plate (13280) & 2 x M6 flange bolts (92151).
+    strainer = hw_lib._revolve("oil_strainer_14043", [
+        (0.0, 0.0), (0.010, 0.0), (0.032, 0.022), (0.036, 0.024),
+        (0.036, 0.026), (0.028, 0.026), (0.008, 0.004), (0.0, 0.004),
+    ], segments=28)
+    hw_lib.place(strainer, (0.0, -0.045, 0.220), (0, 0, 1))
+    add("oil_strainer", "Conical mesh oil pickup strainer (14043)", strainer, "stainless_steel", (0, 0, -1), 0.18)
+
+    baffle = geom.box("oil_baffle_13280", (0.090, 0.084, 0.0025), center=(0.0, -0.045, 0.246))
+    geom.bevel(baffle, 0.002, segments=2)
+    geom.apply_modifiers(baffle)
+    add("oil_baffle_plate", "Oil pickup baffle plate (13280)", baffle, "zinc_steel", (0, 0, -1), 0.16)
+    for j, sx in enumerate((-0.038, 0.038)):
+        sb = hw_lib.hex_bolt(f"strainer_bolt_{j}", 0.006, 0.014, flange=True, af=0.008)
+        hw_lib.place(sb, (sx, -0.045, 0.244), (0, 0, -1))
+        add(f"baffle_bolt_{j + 1}", f"Oil baffle flange bolt {j + 1} (92151, M6 x 1.0 x 14)",
+            sb, "zinc_steel", (0, 0, -1), 0.19)
+
+    # M12 x 1.5 magnetic oil drain bolt (92066, 30 N.m) + crush washer (11061A) on left side of sump.
+    d_wash = hw_lib.washer("oil_drain_washer_11061A", 0.0124, 0.020, 0.0016)
+    hw_lib.place(d_wash, (0.078, -0.130, 0.220), (1, 0, 0))
+    add("oil_drain_washer", "Oil drain crush gasket washer (11061A, 12 x 20 x 1.6 mm)",
+        d_wash, "copper_washer", (1, 0, -0.2), 0.26)
+    d_bolt = hw_lib.hex_bolt("oil_drain_bolt_92066", 0.012, 0.020, flange=True, af=0.017)
+    hw_lib.place(d_bolt, (0.080, -0.130, 0.220), (1, 0, 0))
+    add("oil_drain_bolt", "Engine oil drain plug bolt (92066, M12 x 1.5, 17 mm hex, 30 N·m)",
+        d_bolt, "zinc_steel", (1, 0, -0.2), 0.31)
+
+    for k, (px, py) in enumerate(pan_bolts):
+        pb = hw_lib.hex_bolt(f"oil_pan_bolt_{k}", 0.006, 0.028, flange=True, af=0.008)
+        hw_lib.place(pb, (px, py, pan_z - 0.012), (0, 0, -1))
+        add(f"oil_pan_bolt_{k + 1:02d}", f"Oil pan perimeter flange bolt {k + 1} (92154, M6 x 1.0 x 28)",
+            pb, "zinc_steel", (0, 0, -1), 0.33 + 0.012 * (k % 3))
 
 
-# ---------------------------------------------------------------- cylinder and head
+# ---------------------------------------------------------------- cylinder, head & valve cover (E1120, E1111, E1112)
 
 def _rounded_rect(w, h, r, n=6):
-    """Rounded rectangle outline, w wide (X) and h deep (Y), centred on the origin."""
     pts = []
     for cx, cy, a0 in ((w / 2 - r, h / 2 - r, 0), (-w / 2 + r, h / 2 - r, 90),
                        (-w / 2 + r, -h / 2 + r, 180), (w / 2 - r, -h / 2 + r, 270)):
@@ -114,70 +278,291 @@ def _rounded_rect(w, h, r, n=6):
 
 
 def _cylinder_block():
-    """Twin cylinder block, 2 x 83 mm bores, with cosmetic fins on the sides."""
+    """Twin-bore 83.0 mm open-deck cylinder block, base gasket, alignment dowels & tunnel bolts (fiche E1120)."""
     height = DECK - BLOCK_BASE
-    w, h = 2 * PITCH + 0.040, 0.118
-    block = geom.slab("cylinder_block", _rounded_rect(w, h, 0.018), height / 2, height)
-    pieces = [geom.material(block, _black())]
+    w, h = 2 * PITCH + 0.044, 0.120
+    asm = parts.register_assembly(
+        SYSTEM, 2, "cylinder_block", "Twin-bore 83 mm cylinder block & base gasket assembly (fiche E1120)",
+        pivot=tuple(_yz(BLOCK_BASE + height / 2, 0)), explode_dir=tuple(CYL_AXIS), explode_dist=0.18,
+        bore_mm=refs.BORE * 1000, stroke_mm=refs.STROKE * 1000,
+        compression_ratio=refs.DATA["engine"]["compression_ratio"])
+    n = 0
+
+    def add(slug, title, obj, mat, direction, dist, **meta):
+        nonlocal n
+        n += 1
+        geom.smooth(obj, 34)
+        parts.register_component(asm, n, slug, title, obj, materials.get(mat) if mat else None,
+                                 explode_dir=tuple(direction), explode_dist=dist, **meta)
+
+    block = geom.slab("cylinder_block_main", _rounded_rect(w, h, 0.018), height / 2, height)
+    pieces = [block]
     for k in range(4):
         z = 0.014 + k * (height - 0.02) / 3
-        fin = geom.slab(f"cylinder_fin_{k}", _rounded_rect(w + 0.012, h + 0.012, 0.022), z, 0.004)
-        pieces.append(geom.material(fin, _black()))
-    block = geom.join(pieces, "cylinder_block")
+        pieces.append(geom.slab(f"cylinder_fin_{k}", _rounded_rect(w + 0.012, h + 0.012, 0.022), z, 0.004))
+    block = geom.join(pieces, "cylinder_block_11005")
+    bores = [geom.cylinder(f"cyl_liner_bore_{s}", refs.BORE / 2, height * 2.2, segments=40, axis="Z",
+                           center=(s * PITCH / 2, 0.0, height / 2)) for s in (-1, 1)]
+    # Right-side cam-chain tunnel through the block (-X is right side).
+    bores.append(geom.box("cyl_cam_tunnel", (0.022, 0.056, height * 2.4), center=(-w / 2 + 0.014, 0.0, height / 2)))
+    geom.boolean_difference(block, bores)
     _on_cylinder(block, BLOCK_BASE)
-    geom.smooth(block, 35)
-    parts.register(block, SYSTEM, 2, "cylinder_block", "Cylinder block",
-                   pivot=tuple(_yz(BLOCK_BASE + height / 2, 0)), explode_dir=tuple(CYL_AXIS),
-                   explode_dist=0.18, bore_mm=refs.BORE * 1000, stroke_mm=refs.STROKE * 1000,
-                   compression_ratio=refs.DATA["engine"]["compression_ratio"],
-                   assumed="Cylinder pitch, block height and fins")
+    add("cylinder_casting", "Twin-bore die-cast aluminium cylinder block (11005, 2 x 83.0 mm)",
+        block, "engine_black", CYL_AXIS, 0.08)
+
+    # Multi-layer cylinder base gasket (11061) with twin 83 mm bores & cam-chain tunnel.
+    bg = geom.slab("cylinder_base_gasket_11061", _rounded_rect(w + 0.004, h + 0.004, 0.018), 0.0005, 0.001)
+    for s in (-1, 1):
+        geom.boolean_difference(bg, [geom.cylinder(f"cbg_b_{s}", refs.BORE / 2 + 0.0008, 0.01, segments=36,
+                                                   axis="Z", center=(s * PITCH / 2, 0.0, 0.0))])
+    geom.boolean_difference(bg, [geom.box("cbg_tun", (0.022, 0.056, 0.012), center=(-w / 2 + 0.014, 0.0, 0.0))])
+    _on_cylinder(bg, BLOCK_BASE - 0.001)
+    add("base_gasket", "Cylinder base gasket (11061)", bg, "gasket_paper", CYL_AXIS, 0.03)
+
+    for j, (dx, dy) in enumerate(((-0.072, -0.048), (0.072, 0.048))):
+        dw = hw_lib.dowel_pin(f"cyl_dowel_{j}", 0.010, 0.014, hollow=True)
+        hw_lib.place(dw, (dx, dy, -0.007), (0, 0, 1))
+        _on_cylinder(dw, BLOCK_BASE)
+        add(f"dowel_pin_{j + 1}", f"Cylinder deck alignment dowel {j + 1} (92043, 10 x 14 mm)",
+            dw, "bearing_steel", CYL_AXIS, 0.015)
+
+    for j, dy in enumerate((-0.034, 0.034)):
+        sb = hw_lib.socket_bolt(f"cyl_tunnel_bolt_{j}", 0.006, 0.038)
+        hw_lib.place(sb, (-w / 2 + 0.006, dy, height), (0, 0, 1))
+        _on_cylinder(sb, BLOCK_BASE)
+        add(f"tunnel_bolt_{j + 1}", f"Cam-tunnel clamping Allen bolt {j + 1} (92154, M6 x 1.0 x 38)",
+            sb, "zinc_steel", CYL_AXIS, 0.16 + 0.015 * j)
+
+
+def _spark_plug(name):
+    """NGK CR9EIA-9 iridium spark plug: M10 x 1.0 threaded reach, crush gasket, 16 mm wrench hex,
+    ribbed alumina ceramic insulator and terminal nut."""
+    threads = hw_lib.threaded_shank(f"{name}_th", 0.010, 0.019, pitch=0.0010, thread_length=0.017)
+    hex_b = hw_lib._chamfered_hex_head(f"{name}_hex", 0.016, 0.004, 0.010, washer_face=True, dished=False)
+    collar = hw_lib._revolve(f"{name}_col", [(0.0, 0.0), (0.0075, 0.0), (0.0075, 0.004), (0.0, 0.004)], 24)
+    ins = hw_lib._revolve(f"{name}_ins", [
+        (0.0, 0.014), (0.0052, 0.014), (0.0052, 0.026), (0.0046, 0.028),
+        (0.0052, 0.030), (0.0046, 0.032), (0.0052, 0.034), (0.0048, 0.042),
+        (0.0022, 0.043), (0.0022, 0.050), (0.0, 0.050),
+    ], 24)
+    return geom.join([
+        geom.material(threads, materials.get("zinc_steel")),
+        geom.material(collar, materials.get("zinc_steel")),
+        geom.material(hex_b, materials.get("zinc_steel")),
+        geom.material(ins, materials.get("glass_clear")),
+    ], name)
 
 
 def _cylinder_head():
-    """DOHC head with cosmetic fins, exhaust ports at the front and mounts for the frame."""
+    """DOHC 8-valve cylinder head, MLS head gasket, camshaft bearing caps & 12 x M6 bolts,
+    6 x M10 head bolts, NGK CR9EIA-9 spark plugs, exhaust studs & intake holders (fiche E1111)."""
     height = HEAD_TOP - DECK
     w, h = 2 * PITCH + 0.060, HEAD_DEPTH
-    head = geom.slab("cylinder_head", _rounded_rect(w, h, 0.016), height / 2, height)
-    pieces = [geom.material(head, _black())]
-    # Fins on the head sides, as seen in the side photo.
+    asm = parts.register_assembly(
+        SYSTEM, 3, "cylinder_head", "DOHC 8-valve cylinder head, cam caps & spark plugs assembly (fiche E1111)",
+        pivot=tuple(_yz(DECK + height / 2, 0)), explode_dir=tuple(CYL_AXIS), explode_dist=0.28,
+        valves=refs.DATA["engine"]["valves"],
+        spec="DOHC 8-valve pent-roof aluminium head (11008), MLS gasket (11004), cam caps & NGK CR9EIA-9 plugs")
+    n = 0
+
+    def add(slug, title, obj, mat, direction, dist, **meta):
+        nonlocal n
+        n += 1
+        geom.smooth(obj, 34)
+        parts.register_component(asm, n, slug, title, obj, materials.get(mat) if mat else None,
+                                 explode_dir=tuple(direction), explode_dist=dist, **meta)
+
+    head = geom.slab("cylinder_head_slab", _rounded_rect(w, h, 0.016), height / 2, height)
+    pieces = [head]
     for k in range(5):
         z = 0.012 + k * (height - 0.024) / 4
-        fin = geom.slab(f"head_fin_{k}", _rounded_rect(w + 0.010, h + 0.010, 0.02), z, 0.0035)
-        pieces.append(geom.material(fin, _black()))
-    # Exhaust port spigots on the front face (local -Y is forwards).
+        pieces.append(geom.slab(f"head_fin_{k}", _rounded_rect(w + 0.010, h + 0.010, 0.02), z, 0.0035))
     for s in (-1, 1):
-        port = geom.cylinder(f"exhaust_port_{s}", 0.024, 0.020, segments=28, axis="Y",
-                             center=(s * PITCH / 2, -h / 2 - 0.006, height * 0.40))
-        pieces.append(geom.material(port, _black()))
-        lug = geom.box(f"front_mount_lug_{s}", (0.022, 0.040, 0.030),
-                       center=(s * (w / 2 - 0.010), -h / 2 - 0.012, height * 0.70))
-        pieces.append(geom.material(lug, _black()))
-    head = geom.join(pieces, "cylinder_head")
+        pieces.append(geom.cylinder(f"exhaust_port_{s}", 0.023, 0.022, segments=28, axis="Y",
+                                    center=(s * PITCH / 2, -h / 2 - 0.006, height * 0.40)))
+        pieces.append(geom.cylinder(f"intake_port_{s}", 0.024, 0.018, segments=28, axis="Y",
+                                    center=(s * PITCH / 2, h / 2 + 0.005, height * 0.58)))
+        pieces.append(geom.box(f"front_mount_lug_{s}", (0.022, 0.040, 0.030),
+                               center=(s * (w / 2 - 0.010), -h / 2 - 0.012, height * 0.70)))
+    head = geom.join(pieces, "cylinder_head_11008")
+    # Hollow upper valvetrain gallery & exhaust/intake port throats.
+    h_cuts = [geom.box("head_cam_gallery", (w - 0.024, h - 0.024, height * 0.44),
+                       center=(0.0, 0.0, height * 0.82))]
+    for s in (-1, 1):
+        h_cuts.append(geom.cylinder(f"ex_throat_{s}", 0.016, 0.050, segments=22, axis="Y",
+                                    center=(s * PITCH / 2, -h / 2, height * 0.40)))
+        h_cuts.append(geom.cylinder(f"in_throat_{s}", 0.017, 0.050, segments=22, axis="Y",
+                                    center=(s * PITCH / 2, h / 2, height * 0.58)))
+    geom.boolean_difference(head, h_cuts)
     _on_cylinder(head, DECK)
-    geom.smooth(head, 35)
-    parts.register(head, SYSTEM, 3, "cylinder_head", "Cylinder head",
-                   pivot=tuple(_yz(DECK + height / 2, 0)), explode_dir=tuple(CYL_AXIS),
-                   explode_dist=0.28, valves=refs.DATA["engine"]["valves"],
-                   assumed="Head height, footprint and port positions")
+    add("head_casting", "DOHC 8-valve cylinder head casting (11008)", head, "engine_black", CYL_AXIS, 0.10)
+
+    # Multi-layer steel (MLS) head gasket (11004).
+    hg = geom.slab("head_gasket_11004", _rounded_rect(w + 0.002, h + 0.002, 0.016), 0.0006, 0.0012)
+    for s in (-1, 1):
+        geom.boolean_difference(hg, [geom.cylinder(f"hg_b_{s}", refs.BORE / 2 + 0.0008, 0.01, segments=36,
+                                                   axis="Z", center=(s * PITCH / 2, 0.0, 0.0))])
+    geom.boolean_difference(hg, [geom.box("hg_tun", (0.024, 0.058, 0.012), center=(-w / 2 + 0.018, 0.0, 0.0))])
+    _on_cylinder(hg, DECK - 0.0012)
+    add("head_gasket", "Multi-layer steel cylinder head gasket (11004)", hg, "stainless_steel", CYL_AXIS, 0.03)
+
+    for j, (dx, dy) in enumerate(((-0.080, 0.052), (0.080, -0.052))):
+        dw = hw_lib.dowel_pin(f"head_dowel_{j}", 0.010, 0.014, hollow=True)
+        hw_lib.place(dw, (dx, dy, -0.007), (0, 0, 1))
+        _on_cylinder(dw, DECK)
+        add(f"head_dowel_{j + 1}", f"Head deck alignment dowel {j + 1} (92043A)", dw, "bearing_steel", CYL_AXIS, 0.015)
+
+    # 6 x M10 x 1.25 x 115 cylinder head clamping bolts (92151 / 92153) & hardened washers (92200).
+    h_bolts_xy = [(-0.092, -0.048), (0.0, -0.048), (0.092, -0.048),
+                  (-0.092, 0.048), (0.0, 0.048), (0.092, 0.048)]
+    for j, (bx, by) in enumerate(h_bolts_xy):
+        hw_w = hw_lib.washer(f"head_wash_{j}", 0.0104, 0.020, 0.0022)
+        hw_lib.place(hw_w, (bx, by, height * 0.60), (0, 0, 1))
+        _on_cylinder(hw_w, DECK)
+        add(f"head_washer_{j + 1}", f"Cylinder head bolt hardened washer {j + 1} (92200)",
+            hw_w, "zinc_steel", CYL_AXIS, 0.16)
+        hb = hw_lib.hex_bolt(f"head_bolt_{j}", 0.010, 0.112, flange=False, thread_length=0.034)
+        hw_lib.place(hb, (bx, by, height * 0.625), (0, 0, 1))
+        _on_cylinder(hb, DECK)
+        add(f"head_bolt_{j + 1}", f"Cylinder head clamping bolt {j + 1} (92151, M10 x 1.25 x 112)",
+            hb, "black_oxide", CYL_AXIS, 0.22 + 0.01 * (j % 3))
+
+    # Two dual-journal camshaft bearing caps + 12 x M6 x 38 JIS flange bolts (92154A) (fiche E1111).
+    for c_idx, (cx, cname) in enumerate(((-PITCH / 2, "right"), (PITCH / 2, "left"))):
+        cap = geom.box(f"cam_cap_{cname}", (0.024, 0.112, 0.016), center=(cx, 0.0, height * 0.84))
+        geom.bevel(cap, 0.002, segments=2)
+        geom.apply_modifiers(cap)
+        _on_cylinder(cap, DECK)
+        add(f"camshaft_cap_{cname}", f"Dual-journal camshaft bearing cap, {cname}",
+            cap, "cast_aluminium", CYL_AXIS, 0.19)
+        for m, cy_off in enumerate((-0.048, -0.020, 0.020, 0.048)):
+            cb = hw_lib.hex_bolt(f"cam_cap_bolt_{c_idx}_{m}", 0.006, 0.038, flange=True, af=0.008)
+            hw_lib.place(cb, (cx, cy_off, height * 0.92), (0, 0, 1))
+            _on_cylinder(cb, DECK)
+            add(f"cam_cap_bolt_{cname}_{m + 1}",
+                f"Camshaft cap flange bolt {m + 1}, {cname} (92154A, M6 x 1.0 x 38)",
+                cb, "zinc_steel", CYL_AXIS, 0.26 + 0.01 * m)
+
+    # Two NGK CR9EIA-9 iridium spark plugs (15 N.m) down the central spark-plug wells.
+    for s, side in ((-1, "right"), (1, "left")):
+        plug = _spark_plug(f"spark_plug_{side}")
+        hw_lib.place(plug, (s * PITCH / 2, 0.0, height * 0.44), (0, 0, 1))
+        _on_cylinder(plug, DECK)
+        add(f"spark_plug_{side}", f"Spark plug, {side} cylinder (NGK CR9EIA-9, M10 x 1.0, 15 N·m)",
+            plug, None, CYL_AXIS, 0.24)
+
+    # 4 x M8 x 1.25 x 38 double-ended exhaust port studs (92004) in the front exhaust spigots.
+    for s, side in ((-1, "right"), (1, "left")):
+        for j, dx in enumerate((-0.022, 0.022)):
+            est = hw_lib.stud(f"ex_stud_{side}_{j}", 0.008, 0.036, bottom_thread=0.015, top_thread=0.018)
+            hw_lib.place(est, (s * PITCH / 2 + dx, -h / 2 - 0.015, height * 0.40), (0, -1, 0))
+            _on_cylinder(est, DECK)
+            add(f"exhaust_stud_{side}_{j + 1}",
+                f"Exhaust port stud {j + 1}, {side} (92004, M8 x 1.25 x 36)",
+                est, "black_oxide", CYL_FWD, 0.14)
+
+    # Twin intake manifold holders (16065), port O-rings (92055) & 4 x M6 Allen screws (92002) (fiche E1111).
+    rear_dir = -CYL_FWD
+    for s, side in ((-1, "right"), (1, "left")):
+        holder = hw_lib.bush(f"intake_holder_{side}", 0.038, 0.052, 0.024)
+        hw_lib.place(holder, (s * PITCH / 2, h / 2 + 0.012, height * 0.58), (0, 1, 0))
+        _on_cylinder(holder, DECK)
+        add(f"intake_holder_{side}", f"Throttle-body rubber intake holder, {side} (16065, 38 mm)",
+            holder, "rubber", rear_dir, 0.15)
+        ior = hw_lib.o_ring(f"intake_oring_{side}", 0.042, 0.0024)
+        hw_lib.place(ior, (s * PITCH / 2, h / 2 + 0.010, height * 0.58), (0, 1, 0))
+        _on_cylinder(ior, DECK)
+        add(f"intake_o_ring_{side}", f"Intake holder port O-ring, {side} (92055)", ior, "rubber", rear_dir, 0.09)
+        for j, dx in enumerate((-0.025, 0.025)):
+            ib = hw_lib.socket_bolt(f"intake_bolt_{side}_{j}", 0.006, 0.018)
+            hw_lib.place(ib, (s * PITCH / 2 + dx, h / 2 + 0.018, height * 0.58), (0, 1, 0))
+            _on_cylinder(ib, DECK)
+            add(f"intake_bolt_{side}_{j + 1}",
+                f"Intake holder Allen screw {j + 1}, {side} (92002, M6 x 1.0 x 18)",
+                ib, "zinc_steel", rear_dir, 0.21)
 
 
 def _head_cover():
+    """Cylinder head cover (14091), elastomer gasket (11061A), spark-plug well seals (11061),
+    4 x shouldered bolts (92153) with seal washers (92055), and KCA reed-valve assembly (fiche E1112)."""
     height = COVER_TOP - HEAD_TOP
     w, h = 2 * PITCH + 0.040, HEAD_DEPTH - 0.015
-    cover = geom.slab("head_cover", _rounded_rect(w, h, 0.03), height / 2, height)
-    geom.bevel(cover, 0.012, segments=4, angle_deg=40)
+    asm = parts.register_assembly(
+        SYSTEM, 4, "head_cover", "Cylinder head cover, gasket & KCA reed-valve assembly (fiche E1112)",
+        pivot=tuple(_yz(HEAD_TOP + height / 2, 0)), explode_dir=tuple(CYL_AXIS), explode_dist=0.38,
+        spec="Die-cast twin-cam valve cover (14091), moulded perimeter seal (11061A) & KCA secondary air valve")
+    n = 0
+
+    def add(slug, title, obj, mat, direction, dist, **meta):
+        nonlocal n
+        n += 1
+        geom.smooth(obj, 34)
+        parts.register_component(asm, n, slug, title, obj, materials.get(mat) if mat else None,
+                                 explode_dir=tuple(direction), explode_dist=dist, **meta)
+
+    cover = geom.slab("head_cover_14091", _rounded_rect(w, h, 0.028), height / 2, height)
+    geom.bevel(cover, 0.010, segments=3, angle_deg=40)
     geom.apply_modifiers(cover)
-    pieces = [geom.material(cover, _black())]
-    for k, (x, y) in enumerate(((-0.07, -0.04), (0.07, -0.04), (-0.07, 0.04), (0.07, 0.04))):
-        bolt = geom.cylinder(f"head_cover_bolt_{k}", 0.006, 0.006, segments=6, axis="Z",
-                             center=(x, y, height + 0.002))
-        pieces.append(geom.material(bolt, materials.get("zinc_steel")))
-    cover = geom.join(pieces, "head_cover")
+    bolt_xy = [(-0.070, -0.040), (0.070, -0.040), (-0.070, 0.040), (0.070, 0.040)]
+    wells = [geom.cylinder(f"hc_well_{i}", 0.009, 0.012, segments=18, axis="Z", center=(x, y, height))
+             for i, (x, y) in enumerate(bolt_xy)]
+    geom.boolean_difference(cover, wells)
     _on_cylinder(cover, HEAD_TOP)
-    geom.smooth(cover, 35)
-    parts.register(cover, SYSTEM, 4, "head_cover", "Cylinder head cover",
-                   pivot=tuple(_yz(HEAD_TOP + height / 2, 0)), explode_dir=tuple(CYL_AXIS),
-                   explode_dist=0.38, assumed="Shape and height")
+    add("cover_casting", "Cylinder head valve cover casting (14091)", cover, "engine_black", CYL_AXIS, 0.14)
+
+    # Moulded elastomer perimeter gasket (11061A).
+    perim = _rounded_rect(w - 0.004, h - 0.004, 0.026)
+    g_pts = [(x, y, 0.002) for x, y in perim]
+    gasket = geom.tube("head_cover_gasket_11061A", g_pts, 0.0026, segments=10, cyclic=True, caps=False, smooth=False)
+    _on_cylinder(gasket, HEAD_TOP - 0.002)
+    add("perimeter_gasket", "Moulded rubber head-cover perimeter gasket (11061A)", gasket, "rubber", CYL_AXIS, 0.06)
+
+    # Spark-plug tube seals (11061 x 2) & steel plug-well sleeves (92043 x 2).
+    for s, side in ((-1, "right"), (1, "left")):
+        p_seal = hw_lib.o_ring(f"hc_plug_seal_{side}", 0.026, 0.0032)
+        hw_lib.place(p_seal, (s * PITCH / 2, 0.0, -0.002), (0, 0, 1))
+        _on_cylinder(p_seal, HEAD_TOP)
+        add(f"plug_well_seal_{side}", f"Spark-plug well elastomer seal, {side} (11061)",
+            p_seal, "rubber", CYL_AXIS, 0.08)
+        sleeve = hw_lib.dowel_pin(f"hc_plug_sleeve_{side}", 0.024, 0.028, hollow=True)
+        hw_lib.place(sleeve, (s * PITCH / 2, 0.0, -0.026), (0, 0, 1))
+        _on_cylinder(sleeve, HEAD_TOP)
+        add(f"plug_tube_sleeve_{side}", f"Spark-plug tube guide sleeve, {side} (92043)",
+            sleeve, "zinc_steel", CYL_AXIS, 0.04)
+
+    # 4 x shouldered head-cover bolts (92153) & bonded rubber-steel seal washers (92055).
+    for k, (x, y) in enumerate(bolt_xy):
+        sw = hw_lib.washer(f"hc_seal_wash_{k}", 0.0065, 0.017, 0.003)
+        hw_lib.place(sw, (x, y, height - 0.005), (0, 0, 1))
+        _on_cylinder(sw, HEAD_TOP)
+        add(f"seal_washer_{k + 1}", f"Head-cover bonded seal washer {k + 1} (92055)",
+            sw, "rubber", CYL_AXIS, 0.20)
+        hb = hw_lib.hex_bolt(f"hc_bolt_{k}", 0.006, 0.036, flange=True, af=0.010)
+        hw_lib.place(hb, (x, y, height - 0.002), (0, 0, 1))
+        _on_cylinder(hb, HEAD_TOP)
+        add(f"cover_bolt_{k + 1}", f"Shouldered head-cover bolt {k + 1} (92153, M6 x 1.0)",
+            hb, "zinc_steel", CYL_AXIS, 0.26 + 0.01 * k)
+
+    # KCA secondary air-suction reed valve (12021), cap elbow (11065), hose clip (92171) & 2 x M6 bolts (92154).
+    reed = geom.box("kca_reed_12021", (0.048, 0.038, 0.005), center=(0.0, -0.008, height + 0.001))
+    _on_cylinder(reed, HEAD_TOP)
+    add("kca_reed_valve", "KCA clean-air reed valve assembly (12021)", reed, "stainless_steel", CYL_AXIS, 0.21)
+
+    cap_base = geom.box("kca_cap_base", (0.052, 0.042, 0.010), center=(0.0, -0.008, height + 0.008))
+    geom.bevel(cap_base, 0.003, segments=2)
+    geom.apply_modifiers(cap_base)
+    spigot = geom.cylinder_between("kca_spigot", (0.0, -0.008, height + 0.012), (0.0, 0.028, height + 0.026),
+                                   0.0085, segments=18)
+    kca_cap = geom.join([cap_base, spigot], "kca_cap_11065")
+    _on_cylinder(kca_cap, HEAD_TOP)
+    add("kca_suction_cap", "Air-suction valve cap & hose spigot (11065)", kca_cap, "engine_black", CYL_AXIS, 0.27)
+
+    for j, sx in enumerate((-0.022, 0.022)):
+        kb = hw_lib.hex_bolt(f"kca_bolt_{j}", 0.006, 0.022, flange=True, af=0.008)
+        hw_lib.place(kb, (sx, -0.008, height + 0.013), (0, 0, 1))
+        _on_cylinder(kb, HEAD_TOP)
+        add(f"kca_cap_bolt_{j + 1}", f"Air-suction cap flange bolt {j + 1} (92154, M6 x 1.0 x 22)",
+            kb, "zinc_steel", CYL_AXIS, 0.34)
 
 
 # ---------------------------------------------------------------- side covers (Fiche E1431)
@@ -629,40 +1014,93 @@ def _sprocket_cover():
             spec="JIS B 1189 M6 x 1.0 x 45, 8 mm hex flange")
 
 
-# ---------------------------------------------------------------- exhaust
+# ---------------------------------------------------------------- exhaust (Fiche E1140)
 
 def _headers():
-    """Two headers from the ports, down the front and back under the engine into one pipe."""
+    """2-into-1 stainless exhaust headers, 2-bolt oval port flanges, copper port gaskets (11061),
+    4 x M8 exhaust flange nuts (92210) and heated O2 lambda sensor (fiche E1140)."""
     port_d = DECK + (HEAD_TOP - DECK) * 0.40
+    asm = parts.register_assembly(
+        SYSTEM, 8, "exhaust_headers", "2-into-1 exhaust headers, port flanges & O2 sensor assembly (fiche E1140)",
+        pivot=(0.0, -0.300, 0.300), explode_dir=(0, -1, -0.4), explode_dist=0.25,
+        lowest_point_mm=185,
+        spec="Stainless 2-into-1 headers with oval clamping collars, copper port gaskets & O2 sensor")
+    n = 0
+
+    def add(slug, title, obj, mat, direction, dist, **meta):
+        nonlocal n
+        n += 1
+        geom.smooth(obj, 42)
+        parts.register_component(asm, n, slug, title, obj, materials.get(mat) if mat else None,
+                                 explode_dir=tuple(direction), explode_dist=dist, **meta)
+
     pieces = []
     for k, s in enumerate((-1, 1)):
         port = _yz(port_d, HEAD_DEPTH / 2 + 0.016)
         x0 = s * PITCH / 2
-        path = [(x0, port.y, port.z),
-                (x0 * 1.05, port.y - 0.040, port.z - 0.030),
-                (x0 * 1.00, -0.300 - 0.012 * k, 0.430),
-                (x0 * 0.95, -0.312 - 0.012 * k, 0.310),
-                (x0 * 0.80, -0.290 - 0.010 * k, 0.225),
-                (x0 * 0.55, -0.235, 0.198),
-                (x0 * 0.25, -0.150, 0.192),
-                (0.0, -0.090, 0.195)]
+        path = [
+            (x0, port.y, port.z),
+            (x0 * 1.05, port.y - 0.040, port.z - 0.030),
+            (x0 * 1.00, -0.300 - 0.012 * k, 0.430),
+            (x0 * 0.95, -0.312 - 0.012 * k, 0.310),
+            (x0 * 0.80, -0.290 - 0.010 * k, 0.225),
+            (x0 * 0.55, -0.235, 0.198),
+            (x0 * 0.25, -0.150, 0.192),
+            (0.0, -0.090, 0.195),
+        ]
         pieces.append(geom.tube(f"header_{s}", path, 0.0185, segments=20))
-    # Single pipe (catalyst section) running back under the engine to the muffler.
+        # Oval 2-bolt exhaust clamping flange at the cylinder-head port.
+        fl_pts = geom.convex_hull(geom.circle_points(0.0, 0.0, 0.023, 20)
+                                  + geom.circle_points(-0.022, 0.0, 0.009, 12)
+                                  + geom.circle_points(0.022, 0.0, 0.009, 12))
+        fl = geom.slab(f"ex_flange_{s}", fl_pts, 0.0, 0.007)
+        geom.boolean_difference(fl, [
+            geom.cylinder(f"exf_c_{s}", 0.0188, 0.02, segments=22, axis="Z"),
+            geom.cylinder(f"exf_h1_{s}", 0.0044, 0.02, segments=14, axis="Z", center=(-0.022, 0.0, 0.0)),
+            geom.cylinder(f"exf_h2_{s}", 0.0044, 0.02, segments=14, axis="Z", center=(0.022, 0.0, 0.0)),
+        ])
+        hw_lib.place(fl, (x0, port.y, port.z), tuple(CYL_FWD))
+        pieces.append(fl)
+
     pieces.append(geom.tube("collector", [(0.0, -0.100, 0.195), (-0.010, -0.050, 0.197),
                                           (-0.030, 0.000, 0.205)], 0.026, segments=24))
     pieces.append(geom.tube("catalyst", [(-0.030, 0.000, 0.205), (-0.075, 0.060, 0.220),
                                          (-0.115, 0.105, 0.240)], 0.033, segments=28))
-    for p in pieces:
-        geom.smooth(p, 60)
-        geom.material(p, materials.get("heat_blued_steel"))
-    headers = geom.join(pieces, "exhaust_headers")
-    parts.register(headers, SYSTEM, 8, "exhaust_headers", "Exhaust headers and collector",
-                   pivot=(0.0, -0.300, 0.300), explode_dir=(0, -1, -0.4), explode_dist=0.25,
-                   lowest_point_mm=185, assumed="Pipe diameter and the hidden run under the engine")
+    headers = geom.join(pieces, "exhaust_headers_welded")
+    add("header_pipes", "Welded 2-into-1 stainless downpipes & collector", headers, "heat_blued_steel", CYL_FWD, 0.08)
+
+    # Copper crush exhaust port ring gaskets (11061 x 2) & 4 x M8 collared flange nuts (92210).
+    for s, side in ((-1, "right"), (1, "left")):
+        port = _yz(port_d, HEAD_DEPTH / 2 + 0.012)
+        x0 = s * PITCH / 2
+        eg = hw_lib.o_ring(f"ex_gasket_{side}", 0.035, 0.0042)
+        hw_lib.place(eg, (x0, port.y, port.z), tuple(CYL_FWD))
+        add(f"port_gasket_{side}", f"Copper crush exhaust port gasket, {side} (11061)",
+            eg, "copper_washer", CYL_FWD, 0.03)
+        for j, dx in enumerate((-0.022, 0.022)):
+            en = hw_lib.nut(f"ex_nut_{side}_{j}", 0.008, height=0.010, flange=True)
+            hw_lib.place(en, Vector((x0 + dx, port.y, port.z)) + CYL_FWD * 0.008, tuple(CYL_FWD))
+            add(f"flange_nut_{side}_{j + 1}",
+                f"Exhaust flange nut {j + 1}, {side} (92210, M8 x 1.25)",
+                en, "zinc_steel", CYL_FWD, 0.16 + 0.015 * j)
+
+    # Heated oxygen (lambda) sensor in the collector boss (M12 x 1.25, 17 mm wrench hex).
+    o2_pos = Vector((-0.058, 0.035, 0.232))
+    o2_dir = Vector((-0.65, -0.25, 0.72)).normalized()
+    o2_bolt = hw_lib.hex_bolt("o2_sensor_hex", 0.012, 0.016, flange=False, af=0.017)
+    o2_body = geom.cylinder("o2_sensor_body", 0.0072, 0.032, segments=20, axis="Z", center=(0, 0, 0.024))
+    o2 = geom.join([o2_bolt, o2_body], "o2_lambda_sensor")
+    hw_lib.place(o2, o2_pos, tuple(o2_dir))
+    add("oxygen_sensor", "Heated exhaust oxygen (lambda) sensor (21176, M12 x 1.25)",
+        o2, "stainless_steel", o2_dir, 0.18)
+    o2_w = hw_lib.washer("o2_crush_washer", 0.0124, 0.019, 0.0016)
+    hw_lib.place(o2_w, o2_pos - o2_dir * 0.0016, tuple(o2_dir))
+    add("oxygen_sensor_washer", "O2 sensor stainless crush washer", o2_w, "stainless_steel", o2_dir, 0.12)
 
 
 def _muffler():
-    """Angular muffler box under the right side, outlet traced at Y 0.504, Z 0.347."""
+    """Underslung multi-chamber silencer (49070), brushed heat shield, rubber isolation grommets
+    (92092 x 4) and M8 mounting bolts & locknuts (fiche E1140)."""
     start, end = Vector((-0.135, 0.090, 0.245)), Vector((-0.135, 0.480, 0.335))
     axis = (end - start).normalized()
     side = Vector((1, 0, 0))
@@ -677,21 +1115,73 @@ def _muffler():
                 (-hw, -hh * (1 - c)), (-hw * (1 - c), -hh), (hw * (1 - c), -hh), (hw, -hh * (1 - c))]
         return [tuple(centre + side * x + up * y) for x, y in loop]
 
+    asm = parts.register_assembly(
+        SYSTEM, 9, "muffler", "Underslung silencer, heat shield & rubber-damped mounts assembly (fiche E1140)",
+        pivot=tuple((start + end) / 2), explode_dir=(-1, 0.3, -0.3), explode_dist=0.30,
+        spec="Multi-chamber stainless silencer (49070) on dual rubber-isolated M8 frame hangers")
+    n = 0
+
+    def add(slug, title, obj, mat, direction, dist, **meta):
+        nonlocal n
+        n += 1
+        geom.smooth(obj, 38)
+        parts.register_component(asm, n, slug, title, obj, materials.get(mat) if mat else None,
+                                 explode_dir=tuple(direction), explode_dist=dist, **meta)
+
     body = geom.loft("muffler_body", [section(0.00, 0.070, 0.080, 0.35), section(0.12, 0.092, 0.110, 0.40),
                                       section(0.80, 0.100, 0.122, 0.40), section(1.00, 0.092, 0.112, 0.45)])
     cap = geom.loft("muffler_cap", [section(1.00, 0.092, 0.112, 0.45), section(1.06, 0.080, 0.096, 0.50)])
-    outlet = geom.cylinder_between("muffler_outlet", end + axis * 0.03, end + axis * 0.075, 0.020, segments=24)
+    outlet = geom.cylinder_between("muffler_outlet", end + axis * 0.03, end + axis * 0.075, 0.019, segments=24)
+    outlet_bore = geom.cylinder_between("muffler_out_bore", end + axis * 0.01, end + axis * 0.082, 0.016, segments=20)
+    geom.boolean_difference(outlet, [outlet_bore])
     inlet = geom.cylinder_between("muffler_inlet", Vector((-0.115, 0.105, 0.240)), start + axis * 0.02,
                                   0.030, segments=24)
-    # Hanger from the muffler's top up to the right pivot plate's lower edge (diagram E1140).
-    bracket = geom.box("muffler_bracket", (0.006, 0.050, 0.050), center=(-0.140, 0.215, 0.335))
-    pieces = [geom.material(body, materials.get("muffler_steel")),
-              geom.material(cap, materials.get("muffler_cap")),
-              geom.material(outlet, materials.get("muffler_cap")),
-              geom.material(inlet, materials.get("heat_blued_steel")),
-              geom.material(bracket, materials.get("black_anodised"))]
-    muffler = geom.join(pieces, "muffler")
-    geom.smooth(muffler, 40)
-    parts.register(muffler, SYSTEM, 9, "muffler", "Muffler", pivot=tuple((start + end) / 2),
-                   explode_dir=(-1, 0.3, -0.3), explode_dist=0.30,
-                   assumed="Cross-section sizes and the mounting bracket")
+    hanger = geom.box("muffler_hanger", (0.036, 0.056, 0.046), center=(-0.138, 0.218, 0.334))
+    geom.boolean_difference(hanger, [
+        geom.cylinder("mh_b", 0.0095, 0.060, segments=18, axis="X", center=(-0.138, 0.218, 0.344))
+    ])
+    silencer = geom.join([
+        geom.material(body, materials.get("muffler_steel")),
+        geom.material(cap, materials.get("muffler_cap")),
+        geom.material(outlet, materials.get("muffler_cap")),
+        geom.material(inlet, materials.get("heat_blued_steel")),
+        geom.material(hanger, materials.get("satin_black_frame")),
+    ], "muffler_49070")
+    add("silencer_body", "Underslung multi-chamber silencer assembly (49070)", silencer, None, (-1, 0, -0.2), 0.06)
+
+    # Outer brushed stainless heat-shield guard + 3 x M6 button-head Allen screws & insulating washers.
+    shield_pts = [section(0.16, 0.106, 0.118, 0.38), section(0.76, 0.114, 0.130, 0.38)]
+    shield_plate = geom.box("muffler_heat_shield", (0.003, 0.240, 0.088))
+    geom.bevel(shield_plate, 0.002, segments=2)
+    geom.apply_modifiers(shield_plate)
+    angle_deg = math.degrees(math.atan2(axis.z, axis.y))
+    geom.transform(shield_plate, rotation_deg=(angle_deg, 0, 0), location=(-0.188, 0.285, 0.292))
+    del shield_pts
+    add("heat_shield", "Brushed stainless exhaust heat shield", shield_plate, "muffler_steel", (-1, 0, 0), 0.14)
+    for j, t_frac in enumerate((0.24, 0.50, 0.74)):
+        sp = start + (end - start) * t_frac + Vector((-0.054, 0, 0.005))
+        iw = hw_lib.washer(f"mhs_wash_{j}", 0.0064, 0.014, 0.0015)
+        hw_lib.place(iw, sp, (-1, 0, 0))
+        add(f"shield_washer_{j + 1}", f"Heat-shield thermal washer {j + 1}", iw, "gasket_paper", (-1, 0, 0), 0.18)
+        sb = hw_lib.button_bolt(f"mhs_bolt_{j}", 0.006, 0.014, flange=True)
+        hw_lib.place(sb, sp + Vector((-0.0018, 0, 0)), (-1, 0, 0))
+        add(f"shield_screw_{j + 1}", f"Heat-shield button Allen screw {j + 1} (M6 x 1.0 x 14)",
+            sb, "stainless_steel", (-1, 0, 0), 0.23)
+
+    # Rubber-isolated hanger hardware (fiche E1140: 2 x 92092 grommets, 2 x 92200 washers, M8 bolt 130 & locknut 92210).
+    h_pos = Vector((-0.138, 0.218, 0.344))
+    for j, sgn in enumerate((-1, 1)):
+        gm = hw_lib.bush(f"muff_grommet_{j}", 0.0085, 0.022, 0.010)
+        hw_lib.place(gm, h_pos + Vector((sgn * 0.016, 0, 0)), (sgn, 0, 0))
+        add(f"mount_grommet_{j + 1}", f"Silencer hanger rubber damper {j + 1} (92092)",
+            gm, "rubber", (sgn, 0, 0), 0.10)
+        mw = hw_lib.washer(f"muff_wash_{j}", 0.0084, 0.022, 0.002)
+        hw_lib.place(mw, h_pos + Vector((sgn * 0.0265, 0, 0)), (sgn, 0, 0))
+        add(f"mount_washer_{j + 1}", f"Silencer hanger washer {j + 1} (92200)",
+            mw, "zinc_steel", (sgn, 0, 0), 0.15)
+    m_bolt = hw_lib.hex_bolt("muffler_hanger_bolt_130", 0.008, 0.056, flange=True)
+    hw_lib.place(m_bolt, h_pos + Vector((-0.029, 0, 0)), (-1, 0, 0))
+    add("hanger_bolt", "Silencer hanger flange bolt (130, M8 x 1.25 x 56)", m_bolt, "zinc_steel", (-1, 0, 0), 0.22)
+    m_nut = hw_lib.nut("muffler_hanger_nut_92210", 0.008, flange=True, lock=True)
+    hw_lib.place(m_nut, h_pos + Vector((0.029, 0, 0)), (1, 0, 0))
+    add("hanger_locknut", "Silencer hanger flange locknut (92210, M8 x 1.25)", m_nut, "zinc_steel", (1, 0, 0), 0.19)
