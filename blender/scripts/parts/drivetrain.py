@@ -130,4 +130,5 @@ def _chain():
     parts.register(chain, SYSTEM, 12, "drive_chain", f"Drive chain, 520, {links} links",
                    materials.get("chain_steel"), pivot=(X, *((FRONT + REAR) / 2)),
                    explode_dir=(1, 0, 0), explode_dist=0.22, links=links,
+                   pitch_mm=round(refs.CHAIN_PITCH * 1000, 3),
                    length_mm=round(total * 1000), assumed="Chain line and output shaft position")

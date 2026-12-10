@@ -36,7 +36,7 @@ export class EngineAudio {
   }
 
   // Called every frame with the rig's engine state and road speed.
-  update(engine, kmh) {
+  update(engine, kmh, fan = 0) {
     if (!this.node || this.ctx.state === 'closed') return;
     const t = this.ctx.currentTime;
     const p = this.node.parameters;
@@ -45,8 +45,9 @@ export class EngineAudio {
     p.get('combustion').setValueAtTime(engine.combustion ? 1 : 0, t);
     p.get('starter').setValueAtTime(engine.mode === 'cranking' ? 1 : 0, t);
     p.get('speed').setTargetAtTime(kmh, t, 0.1);
+    p.get('fan').setTargetAtTime(fan, t, 0.05);
     // Suspend the audio thread a few seconds after the engine stops, to save power.
-    if (engine.mode === 'off') {
+    if (engine.mode === 'off' && fan < 0.01) {
       this.idleSince ??= t;
       if (t - this.idleSince > 3 && this.ctx.state === 'running') this.ctx.suspend();
     } else {

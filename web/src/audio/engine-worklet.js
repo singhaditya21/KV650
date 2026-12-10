@@ -12,7 +12,7 @@
 // roller noise are layered on top, then gently saturated.
 //
 // Parameters (k-rate) come from the rig each frame: rpm, load (0-1), combustion (0/1),
-// starter (0/1), speed (km/h).
+// starter (0/1), speed (km/h), fan (0-1, how fast the radiator fan is turning).
 
 const EXHAUST_OPEN = [140, 320];
 const INTAKE_OPEN = [340, 520];
@@ -51,6 +51,7 @@ class EngineProcessor extends AudioWorkletProcessor {
       { name: 'combustion', defaultValue: 0, minValue: 0, maxValue: 1, automationRate: 'k-rate' },
       { name: 'starter', defaultValue: 0, minValue: 0, maxValue: 1, automationRate: 'k-rate' },
       { name: 'speed', defaultValue: 0, minValue: 0, maxValue: 300, automationRate: 'k-rate' },
+      { name: 'fan', defaultValue: 0, minValue: 0, maxValue: 1, automationRate: 'k-rate' },
     ];
   }
 
@@ -78,6 +79,12 @@ class EngineProcessor extends AudioWorkletProcessor {
     this.whirBp.set('bp', 2600, 0.9, sr);
     this.windLp = new Biquad();
     this.windLp.set('lp', 420, 0.7, sr);
+    // Radiator fan: broadband air rush plus a hum at the blade-pass frequency
+    // (5 blades x 40 rev/s = 200 Hz).
+    this.fanLp = new Biquad();
+    this.fanLp.set('lp', 900, 0.6, sr);
+    this.fanBp = new Biquad();
+    this.fanBp.set('bp', 200, 6, sr);
     this.gearPh = 0;
     this.starterPh = 0;
     this.dcX = 0;
@@ -112,6 +119,7 @@ class EngineProcessor extends AudioWorkletProcessor {
     const burning = params.combustion[0] > 0.5;
     const starter = params.starter[0] > 0.5;
     const speed = params.speed[0];
+    const fan = params.fan[0];
 
     // Per-block filter settings: the muffler opens up with load and revs.
     const fc = 650 + 2600 * load + 0.12 * rpm;
@@ -190,8 +198,13 @@ class EngineProcessor extends AudioWorkletProcessor {
       }
 
       const roller = wind ? this.windLp.run(this.noise()) * wind : 0;
+      let fanSound = 0;
+      if (fan > 0.001) {
+        const nz = this.noise();
+        fanSound = (this.fanLp.run(nz) * 0.05 + this.fanBp.run(nz) * 0.10) * fan;
+      }
 
-      let y = exhaust + intake + tick + whir + whine + start + roller;
+      let y = exhaust + intake + tick + whir + whine + start + roller + fanSound;
       y = Math.tanh(y * 1.6) * 0.62;
       // DC blocker.
       const dc = y - this.dcX + 0.995 * this.dcY;

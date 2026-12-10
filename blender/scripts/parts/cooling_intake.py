@@ -116,20 +116,36 @@ def _fan():
     hub = geom.cylinder("fan_motor", 0.030, 0.040, segments=32, axis="Y", center=(0, 0.022, 0))
     pieces = [geom.material(o, materials.get("plastic_black_textured")) for o in (ring, plate)]
     pieces.append(geom.material(hub, materials.get("black_anodised")))
-    for k in range(5):
-        a = 2 * math.pi * k / 5
-        blade = geom.box(f"fan_blade_{k}", (0.026, 0.003, r - 0.030))
-        geom.transform(blade, rotation_deg=(0, math.degrees(a), 0),
-                       location=(0.5 * (r + 0.020) * math.sin(a), 0.012, 0.5 * (r + 0.020) * math.cos(a)))
-        pieces.append(geom.material(blade, materials.get("plastic_black_textured")))
     fan = geom.join(pieces, "radiator_fan")
     geom.transform(fan, location=(x0, RAD_T / 2 + 0.004, 0))
     _on_radiator(fan)
     geom.smooth(fan, 35)
-    parts.register(fan, SYSTEM, 14, "radiator_fan", "Radiator fan and shroud",
+    parts.register(fan, SYSTEM, 14, "radiator_fan", "Radiator fan shroud and motor",
                    pivot=tuple(_rad_point(x0, RAD_T / 2 + 0.02, 0)), explode_dir=(0, 1, 0.2),
-                   explode_dist=0.15, switch_on_c=95,
+                   explode_dist=0.15, switch_on_c=95, switch_off_c=91,
                    assumed="Fan size and its position on the core")
+
+    # The rotor is its own part so the web app can spin it about the motor's axis.
+    # Five blades, each pitched 28 degrees about its own span so the spin reads clearly.
+    rotor_pieces = [geom.material(geom.cylinder("fan_rotor_hub", 0.022, 0.016, segments=32, axis="Y",
+                                                center=(0, 0.004, 0)), materials.get("plastic_black_textured"))]
+    for k in range(5):
+        a = 2 * math.pi * k / 5
+        blade = geom.box(f"fan_blade_{k}", (0.030, 0.0025, r - 0.026))
+        geom.transform(blade, rotation_deg=(0, 0, 28))
+        geom.transform(blade, rotation_deg=(0, math.degrees(a), 0),
+                       location=(0.5 * (r + 0.016) * math.sin(a), 0.010, 0.5 * (r + 0.016) * math.cos(a)))
+        rotor_pieces.append(geom.material(blade, materials.get("plastic_black_textured")))
+    rotor = geom.join(rotor_pieces, "radiator_fan_rotor")
+    geom.transform(rotor, location=(x0, RAD_T / 2 + 0.004, 0))
+    _on_radiator(rotor)
+    geom.smooth(rotor, 35)
+    axis = Matrix.Rotation(-RAD_TILT, 3, "X") @ Vector((0.0, 1.0, 0.0))     # motor shaft, along the core's normal
+    parts.register(rotor, SYSTEM, 35, "radiator_fan_rotor", "Radiator fan rotor (5 blades)",
+                   pivot=tuple(_rad_point(x0, RAD_T / 2 + 0.014, 0)), explode_dir=(0, 1, 0.2),
+                   explode_dist=0.22, fan_rpm=2400,
+                   spin_axis_gltf=",".join(f"{c:.4f}" for c in (axis.x, axis.z, -axis.y)),
+                   assumed="Blade count, pitch and fan speed")
 
 
 def _hoses():

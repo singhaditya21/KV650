@@ -9,6 +9,8 @@ const X = new THREE.Vector3(1, 0, 0);
 const IDLE_RPM = 1200;
 const STARTER_RPM = 280;
 const REDLINE = 10500;              // the dyno slider's top end
+const AMBIENT_C = 30;
+const FAN_ROTOR = 'SYS-D_35_radiator_fan_rotor';
 const DEG = Math.PI / 180;
 
 // Blender-space "x,y,z" metadata -> glTF vector.
@@ -39,6 +41,7 @@ export class Rig {
     this.parts = parts;
     this.state = { crank: 0, rpm: 1200, gear: 0, running: false, timeScale: 0.02, front: 0, rear: 0, steer: 0 };
     this.engine = { rpm: 0, mode: 'off', t: 0, load: 0, combustion: false, cutUntil: 0 };
+    this.cooling = { temp: AMBIENT_C, fanOn: false, fanSpeed: 0, fanAngle: 0 };
     const p = (code) => parts.get(code);
     // Pivots come from metadata: node transforms also hold mesh-quantization offsets.
     const pos = (code) => new THREE.Vector3(...p(code).extras.pivot_gltf);
@@ -47,6 +50,13 @@ export class Rig {
       .every((c) => parts.has(c) && Array.isArray(parts.get(c).extras.pivot_gltf));
     if (!this.ok) return;
     this.pos = pos;
+    const rotor = parts.get(FAN_ROTOR);
+    this.fan = rotor && rotor.extras.spin_axis_gltf
+      ? { axis: vec(rotor.extras.spin_axis_gltf).normalize(), centre: pos(FAN_ROTOR), rpm: rotor.extras.fan_rpm || 2400 }
+      : null;
+    const shroud = parts.get('SYS-D_14_radiator_fan')?.extras || {};
+    this.fanOnC = shroud.switch_on_c || 95;
+    this.fanOffC = shroud.switch_off_c || 91;
 
     // Engine geometry.
     this.crankC = pos('SYS-D_19_crankshaft');
@@ -121,7 +131,9 @@ export class Rig {
     const s = this.state;
     const e = this.engine;
     const wheelRpm = s.gear ? e.rpm / this.primary / this.gears[s.gear] / this.final : 0;
-    return { rpm: e.rpm, gear: s.gear, kmh: wheelRpm * 2 * Math.PI * this.rearR * 60 / 1000, mode: e.mode };
+    const c = this.cooling;
+    return { rpm: e.rpm, gear: s.gear, kmh: wheelRpm * 2 * Math.PI * this.rearR * 60 / 1000, mode: e.mode,
+      coolant: c.temp, fanOn: c.fanOn };
   }
 
   // Engine speed dynamics, in real time (slow motion only slows the picture). state.rpm is the
@@ -159,10 +171,32 @@ export class Rig {
     e.combustion = e.mode === 'running' && !(e.cutUntil > e.t);
   }
 
+  // Coolant temperature, in real time but about 6x faster than a real engine so the fan cuts in
+  // within a minute of idling. Combustion heats the coolant (more with revs and load); below the
+  // thermostat (80-88 C) little of it reaches the radiator. On the dyno the bike doesn't move, so
+  // the radiator only sees air when the fan runs: on at 95 C, off at 91 C, as on the real bike.
+  _coolingStep(dt) {
+    const e = this.engine;
+    const c = this.cooling;
+    const r = e.rpm / REDLINE;
+    const heat = e.combustion ? 1.0 + 2.2 * e.load * r + 0.4 * r : 0;                // C per second
+    const open = Math.min(1, Math.max(0, (c.temp - 80) / 8));                         // thermostat
+    const airflow = 0.05 + 0.5 * c.fanSpeed;
+    const cool = (open * airflow * 0.06 + 0.004) * (c.temp - AMBIENT_C);
+    c.temp = Math.min(125, Math.max(AMBIENT_C, c.temp + (heat - cool) * dt));
+    if (!this.state.running) c.fanOn = false;                 // the fan only runs with the ignition on
+    else if (c.temp >= this.fanOnC) c.fanOn = true;
+    else if (c.temp <= this.fanOffC) c.fanOn = false;
+    // The fan spins up and down over about half a second.
+    c.fanSpeed += ((c.fanOn ? 1 : 0) - c.fanSpeed) * Math.min(1, dt / 0.5);
+  }
+
   update(dt) {
     if (!this.ok) return new Map();
     const s = this.state;
     this._engineStep(dt);
+    this._coolingStep(dt);
+    if (this.fan) this.cooling.fanAngle += this.cooling.fanSpeed * (this.fan.rpm / 60) * 2 * Math.PI * dt * s.timeScale;
     if (this.engine.rpm > 0) {
       const dTheta = (this.engine.rpm / 60) * 360 * dt * s.timeScale;       // degrees
       s.crank = (s.crank + dTheta) % 7200;
@@ -204,6 +238,7 @@ export class Rig {
     m.set('SYS-D_33_countershaft', rotAbout(outC, X, counter));
     m.set('SYS-D_10_front_sprocket', rotAbout(outC, X, counter));
     m.set('SYS-D_34_balancer', rotAbout(pos('SYS-D_34_balancer'), X, -th));
+    if (this.fan) m.set(FAN_ROTOR, rotAbout(this.fan.centre, this.fan.axis, this.cooling.fanAngle));
 
     // Rear suspension: the swingarm turns about its pivot so the axle rises by the travel.
     const swing = Math.asin(Math.min(0.99, s.rear / this.swingLen));

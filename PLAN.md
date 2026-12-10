@@ -26,9 +26,13 @@ How the photorealistic Versys 650 visualizer will be built. [README.md](README.m
 
 ### Refinements noted for animation
 
-- The drive chain does not move or follow the swingarm.
+- The chain keeps its 114 links while the path length changes with suspension travel, so the links are spread a
+  little tighter than the true 15.875 mm pitch (15.70-15.75 mm); there is no slack or sag. Rollers aren't phased
+  to the sprocket teeth.
+- Coolant warm-up runs about 6x faster than a real engine (the fan first cuts in after about 70 s of idling), and
+  the dyno gives the radiator no ram air, so the fan does all the cooling.
 - Valve timing (exhaust 140-380, intake 340-580 crank degrees) and 8.5 mm lift are estimates.
-- The radiator fan and the TFT display are not animated yet.
+- The TFT display is not animated yet.
 
 ### Refinements noted for materials
 

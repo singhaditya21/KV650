@@ -128,13 +128,18 @@ document.getElementById('slowmo').addEventListener('change', (e) => viewer.rig &
 const rpmOut = document.getElementById('rpm-out');
 const gearOut = document.getElementById('gear-out');
 const kmhOut = document.getElementById('kmh-out');
+const tempOut = document.getElementById('temp-out');
+const fanOut = document.getElementById('fan-out');
 const RUN_LABELS = { off: 'Start engine', cranking: 'Starting…', running: 'Stop engine', stopping: 'Start engine' };
 viewer.onTick = (r) => {
-  audio.update(viewer.rig.engine, r.kmh);
+  audio.update(viewer.rig.engine, r.kmh, viewer.rig.cooling.fanSpeed);
   runBtn.textContent = RUN_LABELS[r.mode];
   rpmOut.textContent = Math.round(r.rpm / 10) * 10;
   gearOut.textContent = r.gear || 'N';
   kmhOut.textContent = Math.round(r.kmh);
+  tempOut.textContent = Math.round(r.coolant);
+  tempOut.classList.toggle('hot', r.coolant >= 110);
+  fanOut.hidden = !r.fanOn;
 };
 
 // 'paint_versys_grey, black_anodised' -> 'Versys grey paint, Black anodised'

@@ -11,6 +11,7 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { OutlinePass } from 'three/examples/jsm/postprocessing/OutlinePass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { Rig } from './rig.js';
+import { Chain } from './chain.js';
 
 // Parts hidden in cutaway mode: engine cases and everything that hides the internals.
 const CUTAWAY_HIDE = [
@@ -174,6 +175,7 @@ export class Viewer {
     this._systemDirections();
     this._buildLeaders();
     this.rig = new Rig(this.parts);
+    this.chain = new Chain(this.parts, root);
     this._applyVisibility();
     return this.parts;
   }
@@ -385,7 +387,9 @@ export class Viewer {
     const dt = Math.min(0.1, (now - (this._last || now)) / 1000);
     this._last = now;
     if (this.rig) {
-      this._applyTransforms(this.rig.update(dt));
+      const anim = this.rig.update(dt);
+      this.chain.update(anim, this.rig.wheelAngle.rear);
+      this._applyTransforms(anim);
       this.onTick?.(this.rig.readouts());
     }
     if (this.tween) {
