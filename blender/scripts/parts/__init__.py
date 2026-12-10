@@ -19,4 +19,6 @@ BUILD_ORDER = [
     "wheels_brakes",       # SYS-C
     "frame_swingarm",      # SYS-A
     "suspension",          # SYS-B
+    "engine",              # SYS-D engine exterior and exhaust
+    "drivetrain",          # SYS-D sprockets and chain
 ]

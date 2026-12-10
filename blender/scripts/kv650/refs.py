@@ -61,6 +61,22 @@ def steering_point(z):
     return (0.0, STEERING_GROUND[1] + STEERING_DIR[1] * t, z)
 
 
+BORE = DATA["engine"]["bore_mm"] / 1000.0
+STROKE = DATA["engine"]["stroke_mm"] / 1000.0
+
+# Engine points traced in the studio side photo (Y, Z), right side:
+# crank end plug (806.7, 683.3) px and clutch cover centre (751.7, 635) px.
+# Their spacing, 134 mm, fits the official 88/42 primary gears at module ~2.06.
+CRANK = (-0.090, 0.386)
+CLUTCH = (0.010, 0.475)
+CYLINDER_TILT_DEG = 25.0         # forward inclination (estimate, fits the exhaust ports)
+
+# Drive: 15T front and 46T rear sprockets (spec), 520 chain (15.875 mm pitch).
+FRONT_SPROCKET_T, REAR_SPROCKET_T = (int(t) for t in DATA["drivetrain"]["final_reduction"]["teeth"].split("/")[::-1])
+CHAIN_PITCH = 0.015875
+OUTPUT_SHAFT = (0.088, 0.428)    # estimate: behind and below the clutch, ahead of the pivot
+CHAIN_X = 0.083                  # chain line: clears the tyre, left arm and crankcase
+
 FRONT_TRAVEL = DATA["chassis"]["front_wheel_travel_mm"] / 1000.0
 REAR_TRAVEL = DATA["chassis"]["rear_wheel_travel_mm"] / 1000.0
 STEERING_LOCK_DEG = DATA["chassis"]["steering_angle_deg"]["left"]

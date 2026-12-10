@@ -7,7 +7,7 @@ The model is checked against photos of the real bike.
 ## What's here
 
 - [`dimensions.json`](dimensions.json): official 2026 Versys 650 specs (model code KLE650HTFNW) from Kawasaki's spec sheet. Use these to scale the model: wheelbase 1,415 mm, length 2,165 mm, 25° rake, 108 mm trail, 300 mm and 250 mm discs, and the tyre sizes.
-- [`sources.json`](sources.json): every reference photo with what it shows, its source URL and its licence. This lets anyone rebuild the photo set. It holds 20 images from Kawasaki's official product page and 7 official parts diagrams (frame, frame fittings, swingarm, footrests, front fork, rear shock, handlebar) from Kawasaki's owner centre, all copyrighted and for reference only, plus 3 from Wikimedia Commons (CC BY-SA 4.0).
+- [`sources.json`](sources.json): every reference photo with what it shows, its source URL and its licence. This lets anyone rebuild the photo set. It holds 20 images from Kawasaki's official product page and 14 official parts diagrams (chassis: frame, frame fittings, swingarm, footrests, front fork, rear shock, handlebar; engine: crankcase, cylinder head, head cover, cylinder, engine covers, oil pan, mufflers) from Kawasaki's owner centre, all copyrighted and for reference only, plus 3 from Wikimedia Commons (CC BY-SA 4.0).
 
 ### Coverage
 
@@ -22,7 +22,8 @@ The model is checked against photos of the real bike.
 | **Rear** | **Missing,** except a tail-light close-up |
 | Frame and swingarm structure | Kawasaki parts diagrams F2120 (frame) and F2141 (swingarm) |
 | Fork, yokes and rear shock | Kawasaki parts diagrams F2340 (front fork), F2151 (rear shock) and F2310 (handlebar) |
-| **Underside and internals** | **Missing.** Needs the service manual or cutaway diagrams. |
+| Engine exterior and exhaust | Right side in the photos; left side and hidden parts from diagrams E1411, E1111, E1112, E1120, E1431, E1434 and E1140 |
+| **Engine internals** | **Missing.** Needs the internal parts diagrams (crankshaft, camshafts, clutch, transmission) or the service manual. |
 
 ## Camera matches
 

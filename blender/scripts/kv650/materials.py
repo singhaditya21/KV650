@@ -135,8 +135,15 @@ _LIBRARY = {
     "caliper_black": dict(color=srgb("#161617"), metallic=0.15, roughness=0.5,
                           coat=0.25, coat_roughness=0.3),
     "disc_steel": dict(color=srgb("#c3c5c7"), metallic=1.0, roughness=0.26),
-    "heat_blued_steel": dict(color=srgb("#b7a58e"), metallic=1.0, roughness=0.32,
-                             thin_film=320.0, thin_film_ior=1.9),
+    "engine_black": dict(color=srgb("#151516"), metallic=0.35, roughness=0.42,
+                         coat=0.3, coat_roughness=0.25),
+    "muffler_steel": dict(color=srgb("#b9bbbd"), metallic=1.0, roughness=0.33),
+    "muffler_cap": dict(color=srgb("#3a3b3d"), metallic=0.9, roughness=0.4),
+    "chain_steel": dict(color=srgb("#5a5b5d"), metallic=1.0, roughness=0.45),
+    # Heat-tinted stainless headers. Thin-film thickness picked from Cycles swatches
+    # (60-150 nm) to match the bronze headers in the studio photos; 300+ nm turns pink.
+    "heat_blued_steel": dict(color=srgb("#9a8a74"), metallic=1.0, roughness=0.36,
+                             thin_film=135.0, thin_film_ior=1.9),
 }
 
 

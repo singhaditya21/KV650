@@ -136,19 +136,20 @@ def _pivot_plate(s):
     """Pressed pivot plate with bosses for the swingarm pivot and rear engine mounts.
 
     Outline from the black plate around the pivot cover in the side photo
-    (about Y 0.10-0.25, Z 0.33-0.66).
+    (about Y 0.12-0.25, Z 0.33-0.66).
     """
     x = s * PLATE_X
-    outline = [(0.075, 0.660), (0.150, 0.665), (0.205, 0.610), (0.245, 0.545),
-               (0.250, 0.430), (0.225, 0.345), (0.160, 0.330), (0.110, 0.365),
-               (0.085, 0.450), (0.075, 0.570)]
+    # Front edge sits against the crankcase, behind the clutch cover and oil filler.
+    outline = [(0.120, 0.660), (0.150, 0.665), (0.205, 0.610), (0.245, 0.545),
+               (0.250, 0.430), (0.225, 0.345), (0.160, 0.330), (0.130, 0.360),
+               (0.120, 0.450)]
     plate = geom.prism(f"pivot_plate_{s}", outline, x, 0.014)
     geom.bevel(plate, 0.004, segments=2, angle_deg=40)
     geom.apply_modifiers(plate)
     pieces = [plate]
     bosses = [(tuple(PIVOT.yz), 0.026, 0.030),        # swingarm pivot
-              ((0.105, 0.620), 0.018, 0.024),           # upper rear engine mount
-              ((0.115, 0.400), 0.018, 0.024)]           # lower rear engine mount
+              ((0.128, 0.530), 0.018, 0.024),           # upper rear engine mount
+              ((0.136, 0.405), 0.018, 0.024)]           # lower rear engine mount
     for k, ((y, z), r, length) in enumerate(bosses):
         pieces.append(geom.cylinder(f"pivot_boss_{s}_{k}", r, length, segments=28,
                                     center=(x, y, z)))

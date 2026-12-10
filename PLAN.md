@@ -2,7 +2,15 @@
 
 How the photorealistic Versys 650 visualizer will be built. [README.md](README.md) describes what the app will do; this file covers how to get there.
 
-> **Status: phase 2 in progress.** The pipeline (phase 1) and most references (phase 0) are done; left-side, rear and internal references are still missing. Modelled so far, matched to the studio side photo: wheels and brakes (SYS-C, 12 parts), frame and swingarm (SYS-A, 5 parts), and suspension and steering (SYS-B, 9 parts), all first pass. That completes the rolling chassis. Next: engine exterior (SYS-D).
+> **Status: phase 2 in progress.** The pipeline (phase 1) and most references (phase 0) are done; left-side, rear and internal references are still missing. Modelled so far, matched to the studio side photo: wheels and brakes (SYS-C, 12 parts), frame and swingarm (SYS-A, 5 parts), and suspension and steering (SYS-B, 9 parts), all first pass. That completes the rolling chassis. Engine exterior, exhaust and final drive (SYS-D, 12 parts) are done too, 38 parts in all. Next: cooling and intake (radiator, fan, airbox, throttle bodies), then bodywork.
+
+### Refinements noted for the engine and drivetrain
+
+- Engine blocks are simple extrusions and slabs; the real castings have far more surface detail (ribs, bosses, cast lettering).
+- Cylinder tilt (25°), deck and head heights, and cylinder pitch are estimates that fit the exhaust port position in the photo.
+- The left side (generator cover, sprocket cover, output shaft and chain line) has no photo yet; the 112-link chain count follows from the estimated output shaft position.
+- Header colour (thin-film bronze) is a little bright against the photo; tune in the materials pass.
+- The black lower engine cowl seen in the photos is bodywork, to model with SYS-E.
 
 ### Refinements noted for the suspension
 
