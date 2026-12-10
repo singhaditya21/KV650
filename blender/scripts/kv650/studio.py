@@ -5,6 +5,7 @@ not exported; only registered parts go into the .glb.
 """
 
 import json
+import math
 import os
 
 import bpy
@@ -90,14 +91,23 @@ def _aim(obj, target):
     obj.rotation_euler = direction.to_track_quat("-Z", "Y").to_euler()
 
 
-def camera(location, target, lens=50.0, sensor_width=36.0, name="check"):
-    """Create (or move) the check camera and make it the scene camera."""
+def camera(location, target, lens=50.0, sensor_width=36.0, name="check", ortho_scale=None):
+    """Create (or move) the check camera and make it the scene camera.
+
+    ortho_scale: if given, use an orthographic camera this many metres wide.
+    Suits studio photos shot from far away, which are nearly true elevations.
+    """
     cam_name = f"{_HELPER_PREFIX}camera_{name}"
     obj = bpy.data.objects.get(cam_name)
     if obj is None:
         data = bpy.data.cameras.new(cam_name)
         obj = bpy.data.objects.new(cam_name, data)
         bpy.context.scene.collection.objects.link(obj)
+    if ortho_scale:
+        obj.data.type = "ORTHO"
+        obj.data.ortho_scale = ortho_scale
+    else:
+        obj.data.type = "PERSP"
     obj.data.lens = lens
     obj.data.sensor_width = sensor_width
     obj.data.sensor_fit = "HORIZONTAL"
@@ -124,6 +134,38 @@ def render_view(name, out_dir):
     return render(os.path.join(out_dir, f"{name}.png"))
 
 
+def render_focus(obj_names, out_path, direction=(-0.75, -0.55, 0.35), lens=85.0, margin=0.85):
+    """Frame one or more parts and render them close up.
+
+    direction: from the parts towards the camera. The default looks from the
+    front right and a little above.
+    """
+    from mathutils import Vector as V
+    corners = []
+    for name in obj_names:
+        obj = bpy.data.objects[name]
+        corners += [obj.matrix_world @ V(c) for c in obj.bound_box]
+    centre = sum(corners, V()) / len(corners)
+    radius = max((c - centre).length for c in corners)
+    scene = bpy.context.scene
+    aspect = scene.render.resolution_x / scene.render.resolution_y
+    half_fov = math.atan(18.0 / lens)                     # 36 mm sensor, fitted horizontally
+    half_fov_v = math.atan(math.tan(half_fov) / aspect)
+    distance = radius * margin / math.sin(min(half_fov, half_fov_v))
+    location = centre + V(direction).normalized() * distance
+    camera(tuple(location), tuple(centre), lens, name="focus")
+    # Isolate: hide every other part for this render.
+    hidden = [o for o in scene.objects
+              if o.type == "MESH" and "bom_code" in o and o.name not in obj_names]
+    for o in hidden:
+        o.hide_render = True
+    try:
+        return render(out_path)
+    finally:
+        for o in hidden:
+            o.hide_render = False
+
+
 def load_reference_views():
     """Read references/views.json: camera matches for local reference photos."""
     path = os.path.join(REFERENCES_DIR, "views.json")
@@ -148,7 +190,8 @@ def compare(view, out_dir, opacity=0.5):
     scene = bpy.context.scene
     scene.render.resolution_x, scene.render.resolution_y = width, height
     camera(view["location"], view["target"], view.get("lens", 50.0),
-           view.get("sensor_width", 36.0), name=view["name"])
+           view.get("sensor_width", 36.0), name=view["name"],
+           ortho_scale=view.get("ortho_scale"))
     # Only the model goes over the photo: hide the studio floor for this render.
     floor = bpy.data.objects.get(f"{_HELPER_PREFIX}floor")
     if floor is not None:

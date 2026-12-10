@@ -130,6 +130,11 @@ _LIBRARY = {
     "screen_tint": dict(color=srgb("#b8c2c8"), roughness=0.03, ior=1.58, transmission=1.0),
     "lens_clear": dict(color=srgb("#ffffff"), roughness=0.05, ior=1.49, transmission=1.0),
     "lens_red": dict(color=srgb("#c0141a"), roughness=0.08, ior=1.49, transmission=0.9),
+    "wheel_black": dict(color=srgb("#0b0b0c"), metallic=0.0, roughness=0.4,
+                        coat=0.9, coat_roughness=0.08),
+    "caliper_black": dict(color=srgb("#161617"), metallic=0.15, roughness=0.5,
+                          coat=0.25, coat_roughness=0.3),
+    "disc_steel": dict(color=srgb("#c3c5c7"), metallic=1.0, roughness=0.26),
     "heat_blued_steel": dict(color=srgb("#b7a58e"), metallic=1.0, roughness=0.32,
                              thin_film=320.0, thin_film_ior=1.9),
 }

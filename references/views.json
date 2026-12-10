@@ -1,3 +1,12 @@
 {
-  "views": []
+  "views": [
+    {
+      "name": "side_right_studio",
+      "photo": "photos/kaw_side_right_studio.png",
+      "location": [-10.0, 0.0684, 0.7219],
+      "target": [0.0, 0.0684, 0.7219],
+      "ortho_scale": 2.6364,
+      "notes": "Circle fits to the tyre edges in the 1440x1000 photo: front axle (1143.8, 730.7) px, radius 164.1 px; rear axle (370.9, 722.2) px, radius 171.6 px. With the 1415 mm wheelbase that is 546.2 px/m, and both tyre radii agree with the official tyre sizes within 1%, so the photo is close to a true side elevation."
+    }
+  ]
 }

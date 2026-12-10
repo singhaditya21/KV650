@@ -15,4 +15,6 @@ engine internals last. Add each module here as it is written, for example:
 ``_smoke`` holds pipeline test parts and is only built with --test.
 """
 
-BUILD_ORDER = []
+BUILD_ORDER = [
+    "wheels_brakes",       # SYS-C
+]

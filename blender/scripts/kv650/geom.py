@@ -32,13 +32,17 @@ def mesh_object(name, verts, faces, recalc_normals=True):
     return _link(bpy.data.objects.new(name, mesh))
 
 
-def revolve(name, profile, segments=64, axis="X", angle=2 * math.pi, closed_profile=False):
+def revolve(name, profile, segments=64, axis="X", angle=2 * math.pi, closed_profile=False,
+            start=0.0):
     """Spin a 2D profile around an axis through the origin.
 
     profile:  ordered (radius, axial_position) points. A point with radius 0
               becomes a single pole vertex, which closes the end.
     segments: steps around the axis.
-    angle:    sweep in radians; less than a full turn leaves the ends open.
+    angle:    sweep in radians. A partial sweep of a closed profile gets end
+              caps, so it is a solid (for example a caliper body).
+    start:    angle where the sweep begins. For axis X, 0 points along +Y
+              and positive angles turn towards +Z.
     closed_profile: join the last profile point back to the first, for
               ring shapes such as tyres. Don't repeat the first point.
     """
@@ -57,7 +61,7 @@ def revolve(name, profile, segments=64, axis="X", angle=2 * math.pi, closed_prof
             continue
         ring = []
         for i in range(ring_size):
-            t = angle * i / segments
+            t = start + angle * i / segments
             p = [0.0, 0.0, 0.0]
             p[ax] = axial
             p[u] = radius * math.cos(t)
@@ -81,7 +85,90 @@ def revolve(name, profile, segments=64, axis="X", angle=2 * math.pi, closed_prof
                 faces.append((ra[i], ra[j], rb[0]))
             else:
                 faces.append((ra[i], ra[j], rb[j], rb[i]))
+    if not full and closed_profile:
+        faces.append(tuple(r[0] for r in rings))
+        faces.append(tuple(r[-1] for r in reversed(rings)))
     return mesh_object(name, verts, faces)
+
+
+def catmull_rom(points, samples=8, closed=False):
+    """Smooth curve through 2D or 3D control points (uniform Catmull-Rom spline)."""
+    pts = [Vector(p) for p in points]
+    n = len(pts)
+    out = []
+    last = n if closed else n - 1
+    for i in range(last):
+        p0 = pts[(i - 1) % n] if (closed or i > 0) else pts[0] * 2 - pts[1]
+        p1, p2 = pts[i], pts[(i + 1) % n]
+        p3 = pts[(i + 2) % n] if (closed or i + 2 < n) else pts[-1] * 2 - pts[-2]
+        for s in range(samples):
+            t = s / samples
+            t2, t3 = t * t, t * t * t
+            out.append(0.5 * ((2 * p1) + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2
+                              + (-p0 + 3 * p1 - 3 * p2 + p3) * t3))
+    if not closed:
+        out.append(pts[-1])
+    return [tuple(p) for p in out]
+
+
+def loft(name, sections, cap=True):
+    """Skin a solid through closed cross-section loops that share a vertex count."""
+    count = len(sections[0])
+    if any(len(s) != count for s in sections):
+        raise ValueError("loft sections need the same number of points")
+    verts = [p for s in sections for p in s]
+    faces = []
+    for k in range(len(sections) - 1):
+        a, b = k * count, (k + 1) * count
+        for i in range(count):
+            j = (i + 1) % count
+            faces.append((a + i, a + j, b + j, b + i))
+    if cap:
+        faces.append(tuple(range(count - 1, -1, -1)))
+        last = (len(sections) - 1) * count
+        faces.append(tuple(range(last, last + count)))
+    return mesh_object(name, verts, faces)
+
+
+def cylinder(name, radius, length, segments=32, axis="X", center=(0.0, 0.0, 0.0)):
+    """Closed cylinder along an axis, centred on ``center``."""
+    obj = revolve(name, [(0.0, -length / 2), (radius, -length / 2),
+                         (radius, length / 2), (0.0, length / 2)], segments, axis)
+    return transform(obj, location=center)
+
+
+def join(objects, name):
+    """Merge objects into the first one, keeping each piece's materials."""
+    target = objects[0]
+    bpy.ops.object.select_all(action="DESELECT")
+    for obj in objects:
+        obj.select_set(True)
+    bpy.context.view_layer.objects.active = target
+    bpy.ops.object.join()
+    target.name = name
+    target.data.name = name
+    return target
+
+
+def boolean_difference(obj, cutters, solver="EXACT"):
+    """Cut every cutter object out of ``obj``, apply it, and delete the cutters."""
+    cutter = join(list(cutters), f"{obj.name}_cutter") if len(cutters) > 1 else cutters[0]
+    mod = obj.modifiers.new("Cut", "BOOLEAN")
+    mod.operation = "DIFFERENCE"
+    mod.solver = solver
+    mod.object = cutter
+    apply_modifiers(obj)
+    mesh = cutter.data
+    bpy.data.objects.remove(cutter)
+    bpy.data.meshes.remove(mesh)
+    return obj
+
+
+def material(obj, mat):
+    """Give a piece a single material before it is joined into a part."""
+    obj.data.materials.clear()
+    obj.data.materials.append(mat)
+    return obj
 
 
 def box(name, size, center=(0.0, 0.0, 0.0)):

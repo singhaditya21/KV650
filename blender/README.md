@@ -16,6 +16,7 @@ Run these from the repo root.
 | `npm run model:render -- --views side_left,front` | Render check images to `build/renders/` |
 | `npm run model:render -- --compare` | Render each camera match in `references/views.json` over its photo |
 | `npm run model:render -- --engine cycles --samples 256` | Slower, more accurate renders on the GPU |
+| `npm run model:render -- --focus "SYS-C_01_front_wheel,SYS-C_02_front_tyre"` | Close-up of just those parts, with everything else hidden. Separate groups with `;`, and set the angle with `--focus-dir x,y,z`. |
 
 `--only wheels_brakes,frame_swingarm` limits a build or render to some part modules.
 

@@ -2,7 +2,15 @@
 
 How the photorealistic Versys 650 visualizer will be built. [README.md](README.md) describes what the app will do; this file covers how to get there.
 
-> **Status: phase 1 done, phase 0 mostly done.** The Blender scripting pipeline is built and tested with test parts. Official dimensions and 23 reference photos are collected; left-side, rear and internal references are still missing. No bike parts are modelled yet. Next: phase 2 (modelling).
+> **Status: phase 2 in progress.** The pipeline (phase 1) and most references (phase 0) are done; left-side, rear and internal references are still missing. Modelled so far: wheels and brakes (SYS-C, 12 parts, first pass), matched to the studio side photo. Next: frame and swingarm.
+
+### Refinements noted for wheels and brakes
+
+- Tyre tread pattern and sidewall lettering (normal map, phase 3).
+- Front calipers are simplified curved blocks; the real castings are boxier, with visible bolts.
+- Rear disc has no ABS tone ring yet.
+- Rear caliper bracket shape is a placeholder; check it once the swingarm is modelled.
+- Rim widths (MT3.50 and MT4.50), hub sizes and disc hole patterns are assumed, not measured.
 
 ## Decisions
 
