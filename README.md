@@ -2,7 +2,7 @@
 
 An interactive 3D engineering visualizer and configurator for the **Kawasaki Versys 650 (KLE650H)**, built to run in the browser with Three.js and WebGL.
 
-> **Status: early development.** All 88 parts are modelled in Blender with procedural textures, and a first web viewer runs. This README records the scope agreed so far, and [PLAN.md](PLAN.md) covers how it will be built.
+> **Status: early development.** All 96 parts (89 for the bike and 7 touring accessories) are modelled in Blender with procedural textures. The web app has a first pass of the configurator, the drill-down views and the engine, suspension and steering animation. This README records the scope agreed so far, and [PLAN.md](PLAN.md) covers how it will be built.
 
 > **Disclaimer:** This is an unofficial personal project. It isn't affiliated with, endorsed by, or sponsored by Kawasaki Heavy Industries or India Kawasaki Motors. Specifications, prices and part data are reference values to be checked against official sources.
 

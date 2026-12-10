@@ -11,10 +11,17 @@
       <aside id="sidebar">
         <header>
           <h1>KV650</h1>
-          <p class="sub">Versys 650 engineering visualizer</p>
+          <p class="sub">Versys 650 configurator and engineering visualizer</p>
         </header>
-        <input id="search" type="search" placeholder="Search parts" autocomplete="off" />
-        <nav id="parts" aria-label="Parts"></nav>
+        <div id="tabs" role="tablist" aria-label="Sidebar">
+          <button type="button" role="tab" id="tab-config" aria-controls="config" aria-selected="true">Configure</button>
+          <button type="button" role="tab" id="tab-parts" aria-controls="parts-panel" aria-selected="false">Parts</button>
+        </div>
+        <section id="config" role="tabpanel" aria-labelledby="tab-config"></section>
+        <div id="parts-panel" role="tabpanel" aria-labelledby="tab-parts" hidden>
+          <input id="search" type="search" placeholder="Search parts" autocomplete="off" />
+          <nav id="parts" aria-label="Parts"></nav>
+        </div>
       </aside>
       <main id="stage">
         <div id="viewport"></div>

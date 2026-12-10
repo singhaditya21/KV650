@@ -1,0 +1,65 @@
+{
+  "notes": [
+    "Base price: ex-showroom India, INR 8,63,000 for the 2026 and 2027 Versys 650 (Autocar India). Kerb mass: 218 kg (Kawasaki spec sheet).",
+    "Colourway names come from Kawasaki's UK and Indian ranges; which ones India gets varies by model year. Hex values are by eye, not official.",
+    "Accessory kinds and capacities follow Kawasaki's genuine range (Kawasaki India lists 28 L panniers, a 47 L top case and an LED fog lamp kit). Kawasaki India does not publish accessory prices, so every price and mass here is an estimate."
+  ],
+  "base": { "price_inr": 863000, "kerb_mass_kg": 218.0 },
+  "colourways": [
+    {
+      "id": "graphenesteel",
+      "name": "Metallic Matte Graphenesteel Gray / Metallic Spark Black",
+      "price_inr": 0,
+      "primary": { "color": "#3c3e41", "metalness": 0.15, "roughness": 0.42, "clearcoat": 1.0, "clearcoatRoughness": 0.32 },
+      "accent": { "color": "#141518", "metalness": 0.35, "roughness": 0.26, "clearcoat": 1.0, "clearcoatRoughness": 0.03 }
+    },
+    {
+      "id": "moondust",
+      "name": "Metallic Moondust Gray / Metallic Flat Spark Black",
+      "price_inr": 0,
+      "primary": { "color": "#6b6f74", "metalness": 0.35, "roughness": 0.30, "clearcoat": 1.0, "clearcoatRoughness": 0.03 },
+      "accent": { "color": "#1b1c1e", "metalness": 0.30, "roughness": 0.55, "clearcoat": 0.2, "clearcoatRoughness": 0.5 }
+    },
+    {
+      "id": "fusion-silver",
+      "name": "Metallic Spark Black / Metallic Matte Fusion Silver",
+      "price_inr": 0,
+      "primary": { "color": "#17181b", "metalness": 0.40, "roughness": 0.28, "clearcoat": 1.0, "clearcoatRoughness": 0.03 },
+      "accent": { "color": "#8f9398", "metalness": 0.60, "roughness": 0.50, "clearcoat": 0.3, "clearcoatRoughness": 0.45 }
+    },
+    {
+      "id": "lime",
+      "name": "Candy Lime Green / Metallic Spark Black",
+      "price_inr": 0,
+      "primary": { "color": "#3f9a1f", "metalness": 0.30, "roughness": 0.25, "clearcoat": 1.0, "clearcoatRoughness": 0.02 },
+      "accent": { "color": "#17181b", "metalness": 0.40, "roughness": 0.28, "clearcoat": 1.0, "clearcoatRoughness": 0.03 }
+    }
+  ],
+  "forks": [
+    { "id": "black", "name": "Black anodised", "detail": "Standard", "price_inr": 0, "finish": { "color": "#1c1c1e", "metalness": 1.0, "roughness": 0.34 } },
+    { "id": "gold", "name": "Gold anodised", "detail": "Custom finish, not a Kawasaki option", "price_inr": 9500, "estimated": true,
+      "finish": { "color": "#c39433", "metalness": 1.0, "roughness": 0.30 } }
+  ],
+  "accessories": [
+    {
+      "id": "panniers", "name": "Pannier set, 2 x 28 L", "detail": "Hard cases with colour-matched lids, on mounting rails",
+      "price_inr": 72500, "mass_kg": 11.0, "estimated": true,
+      "parts": ["SYS-G_01_pannier_right", "SYS-G_02_pannier_left", "SYS-G_03_pannier_rails"]
+    },
+    {
+      "id": "topcase", "name": "Top case, 47 L", "detail": "Takes a full-face helmet; carrier and base plate included",
+      "price_inr": 29900, "mass_kg": 5.8, "estimated": true,
+      "parts": ["SYS-G_04_top_case", "SYS-G_05_top_case_carrier"]
+    },
+    {
+      "id": "guards", "name": "Engine guards", "detail": "25.4 mm steel tube with rubber bump stops",
+      "price_inr": 16500, "mass_kg": 3.4, "estimated": true,
+      "parts": ["SYS-G_06_engine_guards"]
+    },
+    {
+      "id": "fog", "name": "LED fog lamp kit", "detail": "Mounts on the engine guards", "requires": "guards",
+      "price_inr": 21900, "mass_kg": 1.3, "estimated": true,
+      "parts": ["SYS-G_07_fog_lamps"]
+    }
+  ]
+}

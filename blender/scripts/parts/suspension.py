@@ -75,7 +75,7 @@ def _fork_outer(s):
     profile = [(INNER_R + 0.001, 0.0), (OUTER_R + 0.0025, 0.0), (OUTER_R + 0.0025, 0.045),
                (OUTER_R, 0.060), (OUTER_R, length - 0.004), (OUTER_R - 0.003, length),
                (INNER_R + 0.001, length)]
-    tube = geom.material(_tube_z(f"fork_outer_{side}", profile), materials.get("black_anodised"))
+    tube = geom.material(_tube_z(f"fork_outer_{side}", profile), materials.get("fork_anodised"))
     _along_fork(tube, s, SEAL_U)
     dust = geom.material(_tube_z(f"fork_dust_seal_{side}", [
         (INNER_R + 0.0005, -0.012), (OUTER_R + 0.001, -0.012), (OUTER_R + 0.002, 0.0),

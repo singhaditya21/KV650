@@ -32,6 +32,11 @@ def gloss_black():
     return materials.get("plastic_black_gloss")
 
 
+def accent():
+    """Second colour of the two-tone colourways (Metallic Spark Black on the reference bike)."""
+    return materials.paint("accent", "#141518", flake=0.35, roughness=0.26)
+
+
 def build():
     _fuel_tank()
     _side_panels()
@@ -65,7 +70,7 @@ def _fuel_tank():
                 (0.050, 1.045, 0.850, 0.152), (0.100, 1.015, 0.870, 0.118),
                 (0.140, 0.965, 0.895, 0.080)]
     tank = _finish(pod("fuel_tank", stations, e_top=2.4, e_bottom=4.0))
-    geom.material(tank, gloss_black())
+    geom.material(tank, accent())
     cap = geom.cylinder("tank_cap", 0.040, 0.012, segments=40, axis="Z", center=(0.0, -0.075, 1.080))
     geom.material(cap, materials.get("zinc_steel"))
     tank = geom.join([tank, cap], "fuel_tank")
@@ -121,11 +126,11 @@ def _side_panels():
                       resolution=0.008, side=-1)]
     geom.material(pieces_r[0], grey())
     # Sits clear of the 10 mm crease step so it never sinks into the panel.
-    accent = panel("side_accent_right", ACCENT_PX, lambda y, z: _side_panel_x(y, z) + 0.013,
+    stripe = panel("side_accent_right", ACCENT_PX, lambda y, z: _side_panel_x(y, z) + 0.013,
                    thickness=0.003, resolution=0.006, side=-1)
     vent = panel("side_vent_right", VENT_PX, lambda y, z: _side_panel_x(y, z) + 0.002,
                  thickness=0.003, resolution=0.008, side=-1)
-    pieces_r += [geom.material(accent, gloss_black()),
+    pieces_r += [geom.material(stripe, accent()),
                  geom.material(vent, materials.get("plastic_black_textured"))]
     right = geom.join(pieces_r, "side_panel_right")
     left = mirror_x(right, "side_panel_left")
@@ -179,7 +184,7 @@ def _front_cowling():
     chin_st = [(px_y(1060), px_z(430), px_z(470), 0.150), (px_y(1120), px_z(440), px_z(472), 0.110),
                (px_y(1160), px_z(432), px_z(460), 0.060), (px_y(1185), px_z(420), px_z(430), 0.020)]
     chin = _finish(pod("front_chin", chin_st, e_top=3.0, e_bottom=2.6))
-    geom.material(chin, gloss_black())
+    geom.material(chin, accent())
     cowl = geom.join([nose, chin], "front_cowling")
     parts.register(cowl, SYSTEM, 4, "front_cowling", "Upper cowling (nose)",
                    pivot=(0.0, px_y(1080), px_z(400)), explode_dir=(0, -1, 0.3), explode_dist=0.30,
@@ -296,7 +301,7 @@ def _tail_cowl():
                 (px_y(260), 0.985, px_z(410), 0.092), (px_y(230), 1.008, px_z(392), 0.078),
                 (px_y(212), 1.012, px_z(380), 0.060)]
     tail = _finish(pod("tail_cowl", stations, e_top=3.0, e_bottom=3.0))
-    parts.register(tail, SYSTEM, 10, "tail_cowl", "Tail cowl (seat covers)", gloss_black(),
+    parts.register(tail, SYSTEM, 10, "tail_cowl", "Tail cowl (seat covers)", accent(),
                    pivot=(0.0, 0.75, 0.90), explode_dir=(0, 1, 0.4), explode_dist=0.25,
                    assumed="Widths and the shape seen from behind")
 

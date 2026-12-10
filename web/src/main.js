@@ -1,5 +1,6 @@
 // UI wiring: parts list, info card, toolbar.
 import { Viewer, CAMERAS } from './viewer.js';
+import { Configurator } from './configurator.js';
 
 const SYSTEMS = {
   'SYS-A': 'Frame and chassis',
@@ -8,17 +9,23 @@ const SYSTEMS = {
   'SYS-D': 'Engine and drivetrain',
   'SYS-E': 'Bodywork and lighting',
   'SYS-F': 'Controls and electrics',
+  'SYS-G': 'Touring accessories',
 };
 
 // Extras shown in the card, in order, with readable labels. Others follow.
 const LABELS = {
   spec: 'Spec', materials_list: 'Materials', size_mm: 'Size (W x H x L)', material: 'Material', travel_mm: 'Travel (mm)', bore_mm: 'Bore (mm)', stroke_mm: 'Stroke (mm)',
   teeth: 'Teeth', ratios: 'Gear pairs', length_mm: 'Length (mm)', outer_diameter_mm: 'Outer diameter (mm)',
-  capacity_l: 'Capacity (L)', seat_height_mm: 'Seat height (mm)', note: 'Note',
+  capacity_l: 'Capacity (L)', max_load_kg: 'Max load (kg)', tube_mm: 'Tube diameter (mm)', seat_height_mm: 'Seat height (mm)', note: 'Note',
 };
 // 'name' is added by Three's GLTFLoader (the node's original name) and repeats the code.
 const HIDDEN = new Set(['bom_code', 'system', 'title', 'explode_dir', 'explode_dist', 'assumed', 'name', 'pivot_gltf',
-  'small_end', 'shock_lower_mount', 'slide_axis_gltf', 'lift_axis_gltf', 'rotation_axis', 'steers']);
+  'small_end', 'shock_lower_mount', 'slide_axis_gltf', 'lift_axis_gltf', 'rotation_axis', 'steers',
+  'accessory', 'requires']);
+
+// In development the model is rebuilt in place, so skip the browser cache (a 304 can hand back
+// a stale copy). Production builds should get a hashed or versioned URL when deployed.
+const MODEL_URL = `./models/kv650.glb${import.meta.env.DEV ? `?t=${Date.now()}` : ''}`;
 
 const viewer = new Viewer(document.getElementById('viewport'));
 if (import.meta.env.DEV) window.kv650 = viewer;   // console access for checks during development
@@ -26,6 +33,31 @@ const status = document.getElementById('status');
 const list = document.getElementById('parts');
 const card = document.getElementById('card');
 const search = document.getElementById('search');
+
+const configurator = new Configurator(viewer, document.getElementById('config'));
+
+// Sidebar tabs: Configure and Parts.
+const tabs = [['tab-config', 'config'], ['tab-parts', 'parts-panel']];
+for (const [tabId] of tabs) {
+  document.getElementById(tabId).addEventListener('click', () => {
+    for (const [t, panel] of tabs) {
+      document.getElementById(t).setAttribute('aria-selected', String(t === tabId));
+      document.getElementById(panel).hidden = t !== tabId;
+    }
+  });
+}
+
+// Unfitted accessories drop out of the parts list.
+viewer.on('fitted', (fitted) => {
+  for (const b of list.querySelectorAll('button[data-code^="SYS-G"]')) b.classList.toggle('unfitted', !fitted.has(b.dataset.code));
+  for (const d of list.querySelectorAll('details')) {
+    const items = [...d.querySelectorAll('button')];
+    const shown = items.filter((b) => !b.classList.contains('unfitted')).length;
+    d.classList.toggle('unfitted', items.length > 0 && shown === 0);
+    const count = d.querySelector('.count');
+    if (count) count.textContent = shown;
+  }
+});
 
 const cams = document.getElementById('cameras');
 for (const name of Object.keys(CAMERAS)) {
@@ -172,14 +204,15 @@ viewer.on('select', (x) => {
   for (const b of list.querySelectorAll('button')) {
     const on = !!x && b.dataset.code === x.bom_code;
     b.setAttribute('aria-current', String(on));
-    if (on) b.scrollIntoView({ block: 'nearest' });
+    if (on && !document.getElementById('parts-panel').hidden) b.scrollIntoView({ block: 'nearest' });
   }
 });
 
 viewer
-  .load('./models/kv650.glb', (f) => { status.textContent = `Loading model… ${Math.round(f * 100)}%`; })
+  .load(MODEL_URL, (f) => { status.textContent = `Loading model… ${Math.round(f * 100)}%`; })
   .then((parts) => {
     buildList(parts);
+    configurator.attach();
     status.textContent = `${parts.size} parts`;
   })
   .catch((err) => {

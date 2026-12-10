@@ -42,7 +42,8 @@ export class Viewer {
     this.container = container;
     this.parts = new Map();          // bom_code -> { object, base, dir, dist, extras }
     this.selected = null;
-    this.listeners = { select: [], isolate: [] };
+    this.listeners = { select: [], isolate: [], fitted: [] };
+    this.fitted = new Set();
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -167,6 +168,7 @@ export class Viewer {
     this._systemDirections();
     this._buildLeaders();
     this.rig = new Rig(this.parts);
+    this._applyVisibility();
     return this.parts;
   }
 
@@ -254,7 +256,33 @@ export class Viewer {
   _applyVisibility() {
     for (const [code, p] of this.parts) {
       const cut = this.cutaway && CUTAWAY_HIDE.includes(code);
-      p.object.visible = this.isolated ? code === this.selected : !cut;
+      const unfitted = p.extras.accessory && !this.fitted.has(code);
+      p.object.visible = !unfitted && (this.isolated ? code === this.selected : !cut);
+    }
+  }
+
+  // Accessories are hidden unless fitted by the configurator.
+  setFitted(codes) {
+    this.fitted = new Set(codes);
+    if (this.selected && this.parts.get(this.selected).extras.accessory && !this.fitted.has(this.selected)) {
+      this.select(null);
+    }
+    this._applyVisibility();
+    this._emit('fitted', this.fitted);
+  }
+
+  // Recolour every mesh using the named glTF material (paint, fork finish).
+  setMaterial(name, props) {
+    for (const p of this.parts.values()) {
+      for (const m of p.meshes) {
+        const mat = m.material;
+        if (mat.name !== name) continue;
+        for (const [k, v] of Object.entries(props)) {
+          if (k === 'color') mat.color.set(v);
+          else if (k in mat) mat[k] = v;
+        }
+        mat.needsUpdate = true;
+      }
     }
   }
 
@@ -275,7 +303,7 @@ export class Viewer {
     for (const [code, p] of this.parts) {
       const keep = code === this.selected;
       let look = 'original';
-      if (mode === 'xray' && CUTAWAY_HIDE.concat(XRAY_EXTRA).includes(code) && !keep) look = 'ghost';
+      if (mode === 'xray' && (CUTAWAY_HIDE.includes(code) || XRAY_EXTRA.includes(code) || p.system === 'SYS-G') && !keep) look = 'ghost';
       if (mode === 'ghost' && !keep && (this.selected || CUTAWAY_HIDE.includes(code))) look = 'ghost';
       if (mode === 'wireframe' && !keep) look = 'wire';
       for (const m of p.meshes) {

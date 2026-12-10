@@ -4,7 +4,7 @@
 import { readFile } from 'node:fs/promises';
 import validator from 'gltf-validator';
 
-const CODE_RE = /^(SYS-[A-F]|TEST)_(\d{2})_([a-z0-9]+(?:_[a-z0-9]+)*)$/;
+const CODE_RE = /^(SYS-[A-G]|TEST)_(\d{2})_([a-z0-9]+(?:_[a-z0-9]+)*)$/;
 
 const path = process.argv[2];
 const allowTest = process.argv.includes('--allow-test');
@@ -39,6 +39,15 @@ for (const node of parts) {
   if (node.extras?.bom_code !== node.name) problems.push(`${node.name}: extras.bom_code missing or different`);
   if (!Array.isArray(node.extras?.explode_dir)) problems.push(`${node.name}: extras.explode_dir missing`);
   bySystem[match[1]] = (bySystem[match[1]] ?? 0) + 1;
+}
+
+// The configurator recolours these materials by name, so each must survive optimisation
+// (gltf-transform's dedup merges materials with identical values into one).
+if (!allowTest) {
+  const names = new Set((gltf.materials ?? []).map((m) => m.name));
+  for (const name of ['paint_versys_grey', 'paint_accent', 'fork_anodised']) {
+    if (!names.has(name)) problems.push(`material ${name} missing (merged by dedup?)`);
+  }
 }
 
 const info = report.info ?? {};

@@ -13,10 +13,11 @@ SYSTEMS = {
     "SYS-D": "Engine and drivetrain",
     "SYS-E": "Bodywork and lighting",
     "SYS-F": "Controls and electrics",
+    "SYS-G": "Touring accessories",
     "TEST": "Pipeline test parts (never shipped)",
 }
 
-CODE_RE = re.compile(r"^(SYS-[A-F]|TEST)_(\d{2})_([a-z0-9]+(?:_[a-z0-9]+)*)$")
+CODE_RE = re.compile(r"^(SYS-[A-G]|TEST)_(\d{2})_([a-z0-9]+(?:_[a-z0-9]+)*)$")
 
 
 def code(system, index, slug):

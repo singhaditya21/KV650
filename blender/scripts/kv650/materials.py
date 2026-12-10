@@ -146,6 +146,9 @@ _LIBRARY = {
     "brushed_aluminium": dict(color=srgb("#d4d6d8"), metallic=1.0, roughness=0.3, anisotropy=0.7),
     "cast_aluminium": dict(color=srgb("#b9bbbd"), metallic=1.0, roughness=0.55),
     "black_anodised": dict(color=srgb("#1c1c1e"), metallic=1.0, roughness=0.35),
+    # The same finish, kept separate so the configurator can recolour the fork tubes alone.
+    # Roughness differs by 0.01 so the optimiser's dedup doesn't merge it into black_anodised.
+    "fork_anodised": dict(color=srgb("#1c1c1e"), metallic=1.0, roughness=0.34),
     "stainless_steel": dict(color=srgb("#c8c9cb"), metallic=1.0, roughness=0.22),
     "zinc_steel": dict(color=srgb("#9ea2a6"), metallic=1.0, roughness=0.4),
     "satin_black_frame": dict(color=srgb("#121212"), roughness=0.45, coat=0.4, coat_roughness=0.25),
