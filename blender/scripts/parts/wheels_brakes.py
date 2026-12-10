@@ -14,9 +14,9 @@ Assumed until a reference confirms them (marked in each part's metadata):
 
 import math
 
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
-from kv650 import geom, materials, parts, refs
+from kv650 import geom, hardware as hw_lib, materials, parts, refs
 
 SYSTEM = "SYS-C"
 
@@ -202,12 +202,60 @@ def _wheel(end):
     geom.transform(wheel, location=centre)
     geom.smooth(wheel, 35)
     rim_size = "17 x MT3.50" if front else "17 x MT4.50"
+    if front:
+        _front_wheel_assembly(wheel, centre, bead_r, rim_size)
+        return
     parts.register(
         wheel, SYSTEM, 1 if front else 8, f"{end}_wheel", f"{end.title()} wheel",
         pivot=centre, explode_dir=(0, 0, 0), explode_dist=0.0,
         spec=f"Cast aluminium, {SPOKES} spokes, {rim_size}",
         assumed="Rim width and hub dimensions",
     )
+
+
+def _front_wheel_assembly(wheel, centre, bead_r, rim_size):
+    """Front wheel as its parts (fiche 312014): the casting, two 6004 bearings with a
+    distance collar between them, grease seals, the axle collars that space it in the
+    fork, and the valve. They come off along the axle."""
+    asm = parts.register_assembly(
+        SYSTEM, 1, "front_wheel", "Front wheel assembly", pivot=centre,
+        spec=f"Cast aluminium, {SPOKES} spokes, {rim_size}; 6004 bearings",
+        assumed="Rim width and hub dimensions")
+    c = Vector(centre)
+    n = 1
+    parts.register_component(asm, n, "cast_wheel", "Cast wheel (rim, spokes and hub)", wheel, None, pivot=centre)
+
+    def add(slug, title, obj, mat, direction, dist, **meta):
+        nonlocal n
+        n += 1
+        parts.register_component(asm, n, slug, title, obj, materials.get(mat),
+                                 explode_dir=direction, explode_dist=dist, **meta)
+
+    for s, side in ((-1, "right"), (1, "left")):
+        bearing = hw_lib.bush(f"wheel_bearing_{side}", 0.020, 0.042, 0.012)
+        hw_lib.place(bearing, c + Vector((s * 0.048, 0, 0)), (s, 0, 0))
+        add(f"bearing_{side}", f"Wheel bearing 6004, {side}", bearing, "bearing_steel", (s, 0, 0), 0.10,
+            spec="6004 ball bearing, 20 x 42 x 12 mm")
+        seal = hw_lib.bush(f"grease_seal_{side}", 0.026, 0.044, 0.005)
+        hw_lib.place(seal, c + Vector((s * 0.061, 0, 0)), (s, 0, 0))
+        add(f"grease_seal_{side}", f"Grease seal, {side}", seal, "rubber", (s, 0, 0), 0.15)
+        collar = hw_lib.bush(f"axle_collar_{side}", 0.020, 0.030, 0.024)
+        hw_lib.place(collar, c + Vector((s * 0.066, 0, 0)), (s, 0, 0))
+        add(f"axle_collar_{side}", f"Axle collar, {side}", collar, "zinc_steel", (s, 0, 0), 0.22)
+    spacer = hw_lib.bush("distance_collar", 0.020, 0.026, 0.096)
+    hw_lib.place(spacer, c + Vector((-0.048, 0, 0)), (1, 0, 0))
+    add("distance_collar", "Bearing distance collar", spacer, "zinc_steel", (-1, 0, 0), 0.30)
+    # Rubber snap-in valve through the rim, between two spokes.
+    t = FRONT_SPOKE_PHASE + math.pi / SPOKES
+    radial = Vector((0.0, math.cos(t), math.sin(t)))
+    valve = geom.join([
+        geom.material(geom.cylinder_between("valve_body", c + radial * (bead_r - 0.030), c + radial * (bead_r - 0.008),
+                                            0.0045, segments=16), materials.get("rubber")),
+        geom.material(geom.cylinder_between("valve_cap", c + radial * (bead_r - 0.042), c + radial * (bead_r - 0.030),
+                                            0.0040, segments=16), materials.get("black_anodised"))], "valve")
+    n += 1
+    parts.register_component(asm, n, "valve", "Tyre valve and cap", valve, None,
+                             explode_dir=tuple(-radial), explode_dist=0.08)
 
 
 def _axle(end):
@@ -326,27 +374,42 @@ def _front_disc(side):
     geom.boolean_difference(carrier, windows)
     geom.material(carrier, materials.get("black_anodised"))
 
-    hardware = []
+    label = "right" if side < 0 else "left"
+    asm = parts.register_assembly(
+        SYSTEM, 3 if side < 0 else 4, name, f"Front brake disc assembly, {label}",
+        pivot=refs.FRONT_AXLE, explode_dir=(side, 0, 0), explode_dist=0.16,
+        spec="300 mm semi-floating petal disc: steel rotor on an aluminium carrier, 10 floating buttons",
+        assumed="Hole pattern, carrier shape, 5 mm thickness")
+    centre = Vector(refs.FRONT_AXLE)
+    for o in (rotor, carrier):
+        geom.transform(o, location=refs.FRONT_AXLE)
+        geom.smooth(o, 30)
+    parts.register_component(asm, 1, "rotor", "Rotor (petal, stainless steel)", rotor, None, pivot=refs.FRONT_AXLE,
+                             explode_dir=(side, 0, 0), explode_dist=0.05)
+    parts.register_component(asm, 2, "carrier", "Carrier", carrier, None, pivot=refs.FRONT_AXLE,
+                             explode_dir=(side, 0, 0), explode_dist=0.13)
+    n = 2
     for b in range(buttons):
         t = 2 * math.pi * (b + 0.5) / buttons
-        hardware.append(geom.cylinder(f"{name}_button_{b}", 0.0062, 0.0085, segments=16,
-                                      center=(x, 0.1035 * math.cos(t), 0.1035 * math.sin(t))))
+        radial = Vector((0, math.cos(t), math.sin(t)))
+        btn = geom.cylinder(f"{name}_button_{b}", 0.0062, 0.0085, segments=20, center=(0, 0, 0))
+        geom.bevel(btn, 0.0008, segments=2)
+        geom.apply_modifiers(btn)
+        geom.transform(btn, location=tuple(centre + Vector((x, 0, 0)) + radial * 0.1035))
+        geom.smooth(btn, 30)
+        n += 1
+        parts.register_component(asm, n, f"button_{b + 1:02d}", f"Floating button {b + 1}", btn,
+                                 materials.get("polished_aluminium"),
+                                 explode_dir=tuple(Vector((side * 0.6, 0, 0)) + radial), explode_dist=0.07)
     for b in range(bolts):
         t = 2 * math.pi * b / bolts
-        hardware.append(geom.cylinder(f"{name}_bolt_{b}", 0.0062, 0.005, segments=6,
-                                      center=(x + side * 0.0045, 0.050 * math.cos(t), 0.050 * math.sin(t))))
-    hw_obj = geom.material(geom.join(hardware, f"{name}_hardware"), materials.get("polished_aluminium"))
-
-    disc = geom.join([rotor, carrier, hw_obj], name)
-    geom.transform(disc, location=refs.FRONT_AXLE)
-    geom.smooth(disc, 30)
-    parts.register(
-        disc, SYSTEM, 3 if side < 0 else 4, name,
-        f"Front brake disc, {'right' if side < 0 else 'left'}",
-        pivot=refs.FRONT_AXLE, explode_dir=(side, 0, 0), explode_dist=0.16,
-        spec="300 mm semi-floating petal disc",
-        assumed="Hole pattern, carrier shape, 5 mm thickness",
-    )
+        radial = Vector((0, math.cos(t), math.sin(t)))
+        bolt = hw_lib.socket_bolt(f"{name}_bolt_{b}", 0.008, 0.020)
+        hw_lib.place(bolt, centre + Vector((x + side * 0.00225, 0, 0)) + radial * 0.050, (side, 0, 0))
+        geom.smooth(bolt, 30)
+        n += 1
+        parts.register_component(asm, n, f"disc_bolt_{b + 1}", f"Disc bolt {b + 1} (M8)", bolt,
+                                 materials.get("zinc_steel"), explode_dir=(side, 0, 0), explode_dist=0.22)
 
 
 def _stretch_tangential(t, factor):
@@ -393,7 +456,7 @@ def _rear_disc():
 # ---------------------------------------------------------------- calipers
 
 def _caliper_body(name, x_disc, side, angle_deg, span_deg, r_in, r_out, s_in, s_out, pistons,
-                  piston_r):
+                  piston_r, with_hardware=True):
     """Caliper wrapped around the disc edge at angle_deg (0 = rearwards, 90 = up).
 
     s is measured outboard from the disc plane: s_in < 0 is the inboard half,
@@ -419,6 +482,8 @@ def _caliper_body(name, x_disc, side, angle_deg, span_deg, r_in, r_out, s_in, s_
         geom.apply_modifiers(bulge)
         pieces.append(geom.material(bulge, materials.get("caliper_black")))
 
+    if not with_hardware:
+        return pieces
     hardware = []
     t_bleed = math.radians(angle_deg + span_deg * 0.38)
     hardware.append(geom.cylinder(f"{name}_bleed", 0.0035, 0.014, segments=12,
@@ -436,22 +501,126 @@ def _caliper_body(name, x_disc, side, angle_deg, span_deg, r_in, r_out, s_in, s_
 
 
 def _front_caliper(side):
-    name = "front_caliper_" + ("right" if side < 0 else "left")
+    """Nissin two-piston sliding caliper as its parts (fiche 312019): body, two pistons
+    with seals, inner and outer pads, pad pin and spring, bleed valve and cap, the
+    holder it slides on (two slide pins with boots), the banjo bolt with its copper
+    washers, and the two axial bolts into the fork lug."""
+    label = "right" if side < 0 else "left"
+    name = "front_caliper_" + label
     x = side * FRONT_DISC_OFFSET
     # Photo: caliper centre 16 degrees above rear-horizontal, 122 mm from the axle.
     angle, span = 16.0, 58.0
-    pieces = _caliper_body(name, x, side, angle, span, r_in=0.098, r_out=0.163,
-                           s_in=-0.018, s_out=0.030, pistons=2, piston_r=0.0175)
-    caliper = geom.join(pieces, name)
-    geom.transform(caliper, location=refs.FRONT_AXLE)
-    geom.smooth(caliper, 35)
+    r_in, r_out, s_in, s_out, piston_r = 0.098, 0.163, -0.018, 0.030, 0.0175
     t = math.radians(angle)
-    pivot = Vector(refs.FRONT_AXLE) + Vector((x, 0.132 * math.cos(t), 0.132 * math.sin(t)))
-    parts.register(caliper, SYSTEM, 5 if side < 0 else 6, name,
-                   f"Front brake caliper, {'right' if side < 0 else 'left'}",
-                   pivot=tuple(pivot), explode_dir=(side, 0, 0.4), explode_dist=0.30,
-                   spec="Dual-piston, axial mount",
-                   assumed="Body proportions and position angle")
+    radial = Vector((0.0, math.cos(t), math.sin(t)))
+    axle = Vector(refs.FRONT_AXLE)
+    pivot = axle + Vector((x, 0, 0)) + radial * 0.132
+    asm = parts.register_assembly(
+        SYSTEM, 5 if side < 0 else 6, name, f"Front brake caliper assembly, {label}", pivot=tuple(pivot),
+        explode_dir=(side, 0, 0.4), explode_dist=0.30,
+        spec="Nissin two-piston sliding caliper, axial mount",
+        assumed="Body proportions, position angle and piston size")
+    n = 0
+
+    def add(slug, title, obj, mat, direction, dist, **meta):
+        nonlocal n
+        n += 1
+        geom.smooth(obj, 35)
+        parts.register_component(asm, n, slug, title, obj, materials.get(mat) if mat else None,
+                                 explode_dir=tuple(direction), explode_dist=dist, **meta)
+
+    out = Vector((side, 0, 0))
+    body = geom.join(_caliper_body(name, x, side, angle, span, r_in, r_out, s_in, s_out, 2, piston_r,
+                                   with_hardware=False), f"{name}_body")
+    geom.transform(body, location=refs.FRONT_AXLE)
+    add("body", "Caliper body", body, None, out, 0.0)
+
+    r_mid = (r_in + r_out) / 2
+    for k, off in enumerate((-span * 0.22, span * 0.22)):
+        tk = math.radians(angle + off)
+        at = axle + Vector((0, r_mid * math.cos(tk), r_mid * math.sin(tk)))
+        piston = geom.cylinder(f"{name}_piston_{k}", piston_r - 0.0035, 0.014, segments=32,
+                               center=tuple(at + Vector((x + side * 0.0205, 0, 0))))
+        geom.bevel(piston, 0.0008, segments=2)
+        geom.apply_modifiers(piston)
+        add(f"piston_{k + 1}", f"Piston {k + 1}", piston, "chrome", out + radial * 0.1, 0.16 + 0.03 * k,
+            assumed="Piston diameter")
+        seal = hw_lib.o_ring(f"{name}_piston_seal_{k}", 2 * (piston_r - 0.0035), 0.0022)
+        hw_lib.place(seal, at + Vector((x + side * 0.024, 0, 0)), (side, 0, 0))
+        add(f"piston_seal_{k + 1}", f"Piston seal {k + 1}", seal, "rubber", out + radial * 0.1, 0.24 + 0.03 * k)
+
+    # Pads: a steel backing plate with friction material facing the disc, either side.
+    for which, sgn in (("outer", 1), ("inner", -1)):
+        lining = geom.revolve(f"{name}_{which}_lining", [(r_in + 0.010, 0.0), (r_out - 0.012, 0.0),
+                                                          (r_out - 0.012, 0.008), (r_in + 0.010, 0.008)],
+                              segments=12, axis="X", angle=math.radians(span * 0.78),
+                              start=math.radians(angle - span * 0.39), closed_profile=True)
+        backing = geom.revolve(f"{name}_{which}_backing", [(r_in + 0.008, 0.008), (r_out - 0.006, 0.008),
+                                                            (r_out - 0.006, 0.011), (r_in + 0.008, 0.011)],
+                               segments=12, axis="X", angle=math.radians(span * 0.84),
+                               start=math.radians(angle - span * 0.42), closed_profile=True)
+        pad = geom.join([geom.material(lining, materials.get("friction_plate")),
+                         geom.material(backing, materials.get("zinc_steel"))], f"{name}_{which}_pad")
+        # Built facing +X from the disc face; mirror for the side the pad sits on.
+        face = side * sgn
+        pad.data.transform(Matrix.Diagonal((face, 1, 1, 1)))
+        geom.recalc_normals(pad)
+        geom.transform(pad, location=tuple(axle + Vector((x + face * DISC_THICKNESS / 2, 0, 0))))
+        add(f"pad_{which}", f"Brake pad, {which}", pad, None, radial + Vector((face * 0.5, 0, 0)),
+            0.12 if which == "outer" else 0.10, spec="Sintered", assumed="Pad shape")
+
+    pin_c = axle + radial * (r_out - 0.009)
+    pin = geom.cylinder_between(f"{name}_pad_pin", pin_c + Vector((x - side * 0.016, 0, 0)),
+                                pin_c + Vector((x + side * 0.034, 0, 0)), 0.0025, segments=16)
+    add("pad_pin", "Pad pin", pin, "zinc_steel", out, 0.20)
+    spring = geom.box(f"{name}_pad_spring", (0.026, 0.002, 0.030))
+    spring.data.transform(Matrix.Rotation(t, 4, "X"))
+    geom.transform(spring, location=tuple(axle + Vector((x, 0, 0)) + radial * (r_out - 0.004)))
+    add("pad_spring", "Pad spring", spring, "stainless_steel", radial, 0.16)
+
+    tb = math.radians(angle + span * 0.38)
+    rb = Vector((0, math.cos(tb), math.sin(tb)))
+    bleed = hw_lib.hex_bolt(f"{name}_bleed", 0.007, 0.014, flange=False)
+    hw_lib.place(bleed, axle + Vector((x + side * s_out * 0.5, 0, 0)) + rb * (r_out + 0.004), tuple(rb))
+    add("bleed_valve", "Bleed valve", bleed, "zinc_steel", rb, 0.08)
+    cap = geom.cylinder_between(f"{name}_bleed_cap", axle + Vector((x + side * s_out * 0.5, 0, 0)) + rb * (r_out + 0.009),
+                                axle + Vector((x + side * s_out * 0.5, 0, 0)) + rb * (r_out + 0.019), 0.0048, segments=16)
+    add("bleed_cap", "Bleed valve cap", cap, "rubber", rb, 0.13)
+
+    # Banjo bolt into the inlet on the top of the body, with a copper washer either side of the banjo.
+    ti = math.radians(angle + span * 0.12)
+    ri = Vector((0, math.cos(ti), math.sin(ti)))
+    inlet = axle + Vector((x + side * s_out * 0.55, 0, 0)) + ri * r_out
+    banjo = hw_lib.hex_bolt(f"{name}_banjo_bolt", 0.010, 0.022, flange=False)
+    hw_lib.place(banjo, inlet + ri * 0.016, tuple(ri))
+    add("banjo_bolt", "Banjo bolt (M10)", banjo, "zinc_steel", ri, 0.16)
+    for k, h in enumerate((0.0, 0.014)):
+        w = hw_lib.washer(f"{name}_banjo_washer_{k}", 0.0102, 0.016, 0.0015)
+        hw_lib.place(w, inlet + ri * h, tuple(ri))
+        add(f"banjo_washer_{k + 1}", f"Banjo copper washer {k + 1}", w, "copper_washer", ri, 0.07 + 0.04 * k)
+
+    # Holder: the bracket the body slides on, bolted axially into the fork lug.
+    caliper_dir = Vector((0.0, math.cos(math.radians(16.0)), math.sin(math.radians(16.0))))
+    lug_x = side * (0.1025 - 0.012)
+    holder = geom.box(f"{name}_holder", (0.010, 0.048, 0.060))
+    geom.bevel(holder, 0.003, segments=2)
+    geom.apply_modifiers(holder)
+    holder.data.transform(Matrix.Rotation(math.radians(16.0), 4, "X"))
+    geom.transform(holder, location=tuple(axle + Vector((lug_x - side * 0.010, 0, 0)) + caliper_dir * 0.075))
+    add("holder", "Caliper holder (bracket)", holder, "caliper_black", out, 0.05)
+    for k, d in enumerate((0.060, 0.090)):
+        base = axle + caliper_dir * d + Vector((0, 0, 0.02 * (k - 0.5)))
+        bolt = hw_lib.hex_bolt(f"{name}_mount_bolt_{k}", 0.010, 0.040)
+        hw_lib.place(bolt, base + Vector((lug_x + side * 0.0135, 0, 0)), (side, 0, 0))
+        add(f"mounting_bolt_{k + 1}", f"Caliper mounting bolt {k + 1} (M10, into the fork)", bolt, "zinc_steel",
+            out, 0.20, torque_note="Service-manual value, not published")
+        pin_p = axle + caliper_dir * (d + 0.003) + Vector((0, 0, -0.02 * (k - 0.5)))
+        slide = geom.cylinder_between(f"{name}_slide_pin_{k}", pin_p + Vector((lug_x - side * 0.004, 0, 0)),
+                                      pin_p + Vector((x + side * 0.012, 0, 0)), 0.0045, segments=16)
+        add(f"slide_pin_{k + 1}", f"Slide pin {k + 1}", slide, "chrome", -out, 0.10)
+        boot = hw_lib.bush(f"{name}_boot_{k}", 0.009, 0.015, 0.010)
+        hw_lib.place(boot, pin_p + Vector((x + side * 0.014, 0, 0)), (side, 0, 0))
+        add(f"boot_{k + 1}", f"Slide pin boot {k + 1}", boot, "rubber", -out, 0.06)
 
 
 def _rear_caliper():

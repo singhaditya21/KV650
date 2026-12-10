@@ -8,7 +8,7 @@ mapping in metres serves every material on a part.
 
 import bpy
 
-from kv650 import materials, parts, textures, uv
+from kv650 import materials, parts, refs, textures, uv
 
 # material name -> (texture, normal strength, tiles per metre or None for 0-1 UVs)
 FINISHES = {
@@ -25,10 +25,15 @@ FINISHES = {
 }
 
 TYRES = ("SYS-C_02_front_tyre", "SYS-C_09_rear_tyre")
-DISCS = {"SYS-C_03_front_disc_right": 0.32, "SYS-C_04_front_disc_left": 0.32, "SYS-C_10_rear_disc": 0.27}
+# Discs (or their rotors, where the disc is an assembly): planar UV size, and the wheel centre
+# (taken from refs: a just-parented component's matrix_world may not be evaluated yet).
+DISCS = {"SYS-C_03-01_rotor": (0.32, refs.FRONT_AXLE), "SYS-C_04-01_rotor": (0.32, refs.FRONT_AXLE),
+         "SYS-C_10_rear_disc": (0.27, refs.REAR_AXLE)}
 
 
 def build():
+    # UV projection reads world matrices; make sure every just-parented component's is current.
+    bpy.context.view_layer.update()
     for obj in parts.meshes():
         names = {m.name for m in obj.data.materials if m}
         if obj.name in TYRES:
@@ -36,8 +41,8 @@ def build():
             centre = obj.matrix_world.translation
             uv.cylindrical_x(obj, (centre.y, centre.z), min(xs), max(xs))
         elif obj.name in DISCS:
-            centre = obj.matrix_world.translation
-            uv.planar_x(obj, (centre.y, centre.z), DISCS[obj.name])
+            size, centre = DISCS[obj.name]
+            uv.planar_x(obj, (centre[1], centre[2]), size)
         elif any(FINISHES.get(n, (None, 0, None))[2] for n in names):
             uv.box(obj)
     # The TFT panel gets a pixel grid: 120 x 68 cells of 4 px, a 480 x 272 panel.

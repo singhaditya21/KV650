@@ -13,8 +13,11 @@ can stop at systems, go down to every component, or drill into the selected asse
 is a tree. Done: fork legs (Showa separate-function layout from the spec research: spring and preload
 left, damping and rebound right; caps, adjusters, rods, seal stacks, bushes, spring and collar,
 cartridge, bolts, gasket) and both yokes (pinch bolts, stem nut and washer, bearings, adjusting nut,
-dust seal): 6 assemblies, 50 components. Next: front wheel, discs, calipers and axle; then the
-cowl, headlight, screen, mirrors, handlebar and fender, matched to the new studio photos. Known
+dust seal); front wheel (casting, 6004 bearings, distance collar, grease seals, axle collars, valve);
+both 300 mm discs (rotor, carrier, 10 floating buttons, 5 bolts each); both Nissin calipers (body,
+pistons and seals, pads, pad pin and spring, bleed valve and cap, holder, slide pins and boots, banjo
+bolt and copper washers, mounting bolts): 11 assemblies, 135 components. Next: the cowl, headlight,
+screen, mirrors, handlebar and fender, matched to the new studio photos. Known
 fixes for that pass: handlebar ends 25 mm too wide each side, mirrors about 50 mm too high, cam
 sprockets 36T instead of 34T, a four-position screen with 80 mm travel.
 
