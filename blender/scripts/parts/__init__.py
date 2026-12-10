@@ -25,5 +25,6 @@ BUILD_ORDER = [
     "internals",           # SYS-D crank, pistons, valvetrain, clutch, gearbox (cutaway)
     "bodywork",            # SYS-E bodywork and lighting
     "controls",            # SYS-F controls, footrests, instruments
+    "hydraulics_electrics",  # SYS-C ABS & brake lines; SYS-F ignition, charging, ECU & cables
     "finishes",            # UVs and normal-map textures (no parts; runs last)
 ]

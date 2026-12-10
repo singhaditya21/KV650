@@ -58,6 +58,8 @@ def build():
     _clutch()
     _gearbox()
     _balancer()
+    _shift_drum_and_forks()
+    _oil_pump()
 
 
 def _steel():
@@ -1157,3 +1159,236 @@ def _balancer():
                              "Balancer gear retaining circlip 25 mm (92033)",
                              materials.get("black_oxide"), pivot=(BALANCE_X - 0.007, BALANCER.y, BALANCER.z),
                              explode_dir=(-1, 0, 0), explode_dist=0.11)
+
+
+# ---------------------------------------------------------------- E1362 & E1330: shift drum, forks & oil pump
+
+
+def _shift_drum_and_forks():
+    """Fiche E1362: grooved 6-speed shift cam drum (13141), 6-lobe gear-index star wheel (13145),
+    spring-loaded detent roller arm (13236), and 3 die-cast selector forks (13140) on ground chrome
+    guide rods (49047). Rig metadata drives live drum rotation & fork travel across N, 1..6."""
+    drum_c = Vector((0.0, 0.5 * (CLUTCH.y + OUTPUT.y) + 0.024, min(CLUTCH.z, OUTPUT.z) - 0.056))
+
+    d_asm = parts.register_assembly(
+        SYSTEM, 36, "shift_drum",
+        "6-speed grooved shift cam drum, index star & detent assembly (E1362)",
+        pivot=tuple(drum_c), explode_dir=(0, 0.4, -1), explode_dist=0.22,
+        rotation_axis="1,0,0", positions="N,1,2,3,4,5,6",
+    )
+
+    # 1. Hollow machined steel shift drum with 3 recessed helical cam tracks
+    drum_prof = [
+        (0.009, -0.056), (0.019, -0.056),
+        (0.019, -0.038), (0.0155, -0.036), (0.0155, -0.029), (0.019, -0.027),
+        (0.019, -0.006), (0.0155, -0.004), (0.0155, 0.003), (0.019, 0.005),
+        (0.019, 0.026), (0.0155, 0.028), (0.0155, 0.035), (0.019, 0.037),
+        (0.019, 0.054), (0.009, 0.054),
+    ]
+    drum = geom.revolve("shift_drum_13141", drum_prof, segments=32, axis="X", closed_profile=True)
+    geom.transform(drum, location=tuple(drum_c))
+    geom.smooth(drum, 35)
+    _reg_comp(drum, d_asm, 1, "grooved_shift_drum",
+              "Machined 3-track 6-speed shift cam drum (13141)",
+              _steel(), pivot=tuple(drum_c))
+
+    # 2..5. Right-side 6-point gear-index star wheel (13145), locating dowel pin, M6 Allen bolt & drum bearing
+    star_pts = []
+    for k in range(7):
+        a0 = 2 * math.pi * k / 7
+        a_mid = a0 + math.pi / 7
+        r_valley = 0.0145 if k == 0 else 0.0132     # shallower neutral detent + 6 gear valleys
+        star_pts.append((r_valley * math.cos(a0), r_valley * math.sin(a0)))
+        star_pts.append((0.0215 * math.cos(a_mid), 0.0215 * math.sin(a_mid)))
+    star = geom.slab("shift_index_star", star_pts, 0.0, 0.005)
+    for v in star.data.vertices:
+        ly, lz, lx = v.co
+        v.co = (-0.062 + lx, drum_c.y + ly, drum_c.z + lz)
+    star.data.update()
+    geom.recalc_normals(star)
+    geom.triangulate(star)
+    geom.smooth(star, 30)
+    _reg_comp(star, d_asm, 2, "gear_index_star",
+              "7-detent shift drum positioning star wheel (13145)",
+              materials.get("black_oxide"), pivot=(-0.062, drum_c.y, drum_c.z),
+              explode_dir=(-1, 0, 0), explode_dist=0.07)
+
+    d_pin = hardware.place(hardware.dowel_pin("drum_star_pin", 0.004, 0.012, hollow=False),
+                           (-0.060, drum_c.y + 0.009, drum_c.z), (-1, 0, 0))
+    geom.smooth(d_pin, 30)
+    _reg_comp(d_pin, d_asm, 3, "index_dowel_pin",
+              "Shift star alignment dowel pin 4x12 (92043)",
+              materials.get("bearing_steel"), pivot=(-0.060, drum_c.y + 0.009, drum_c.z),
+              explode_dir=(-1, 0, 0), explode_dist=0.05)
+
+    s_bolt = hardware.place(hardware.socket_bolt("drum_star_bolt", 0.006, 0.018),
+                            (-0.065, drum_c.y, drum_c.z), (-1, 0, 0))
+    geom.smooth(s_bolt, 35)
+    _reg_comp(s_bolt, d_asm, 4, "star_retaining_bolt",
+              "Shift drum star Allen bolt M6x18 (92154)",
+              materials.get("zinc_steel"), pivot=(-0.065, drum_c.y, drum_c.z),
+              explode_dir=(-1, 0, 0), explode_dist=0.11, torque_nm=12)
+
+    d_brg = hardware.place(hardware.ball_bearing("drum_brg_r", 0.025, 0.047, 0.012, balls=9),
+                           (-0.056, drum_c.y, drum_c.z), (1, 0, 0))
+    geom.smooth(d_brg, 35)
+    _reg_comp(d_brg, d_asm, 5, "drum_ball_bearing",
+              "Shift drum right ball bearing 6005 (92045)",
+              materials.get("bearing_steel"), pivot=(-0.050, drum_c.y, drum_c.z),
+              explode_dir=(-1, 0, 0), explode_dist=0.04)
+
+    # ---------------- SYS-D_37: 3 selector forks + 2 chrome guide rods + detent roller arm
+    f_asm = parts.register_assembly(
+        SYSTEM, 37, "shift_forks",
+        "Transmission selector forks, chrome guide rods & detent arm (E1362)",
+        pivot=tuple(drum_c + Vector((0, 0, 0.032))), explode_dir=(0, 0.5, -0.8), explode_dist=0.20,
+        slide_axis="1,0,0",
+    )
+
+    rod_m = drum_c + Vector((0, -0.020, 0.034))
+    rod_c = drum_c + Vector((0, 0.022, 0.032))
+    for r_idx, (r_name, rc) in enumerate((("main_fork_rod", rod_m), ("counter_fork_rod", rod_c)), start=1):
+        rod = _disc_x(r_name, 0.006, -0.064, 0.062, rc, 20)
+        geom.smooth(rod, 35)
+        _reg_comp(rod, f_asm, r_idx, r_name,
+                  f"Ground hard-chrome shift fork guide shaft #{r_idx} (49047)",
+                  materials.get("chrome"), pivot=tuple(rc),
+                  explode_dir=(1, 0, 0), explode_dist=0.12)
+
+    fork_specs = [
+        (3, "mainshaft_fork_3_4", "Mainshaft 3rd/4th gear selector fork (13140)", -0.004, rod_m, CLUTCH),
+        (4, "counter_fork_5", "Countershaft 5th gear selector fork (13140A)", 0.028, rod_c, OUTPUT),
+        (5, "counter_fork_6", "Countershaft 6th gear selector fork (13140B)", -0.034, rod_c, OUTPUT),
+    ]
+    for c_i, f_slug, f_title, fx, r_pt, target_shaft in fork_specs:
+        hub = _disc_x(f"{f_slug}_hub", 0.011, fx - 0.008, fx + 0.008, r_pt, 20)
+        pin_cam = geom.cylinder_between(f"{f_slug}_pin",
+                                        Vector((fx, r_pt.y, r_pt.z)),
+                                        Vector((fx, drum_c.y, drum_c.z + 0.016)),
+                                        0.0042, segments=12)
+        to_sh = (target_shaft - r_pt)
+        to_sh.x = 0.0
+        a_sh = math.atan2(to_sh.z, to_sh.y)
+        cres_pts = []
+        for j in range(13):
+            a = a_sh + math.pi + math.radians(-58 + 116 * j / 12)
+            cres_pts.append((0.026 * math.cos(a), 0.026 * math.sin(a)))
+        for j in range(12, -1, -1):
+            a = a_sh + math.pi + math.radians(-58 + 116 * j / 12)
+            cres_pts.append((0.019 * math.cos(a), 0.019 * math.sin(a)))
+        cres = geom.slab(f"{f_slug}_cres", cres_pts, 0.0, 0.0048)
+        for v in cres.data.vertices:
+            ly, lz, lx = v.co
+            v.co = (fx + lx, target_shaft.y + ly, target_shaft.z + lz)
+        cres.data.update()
+        geom.recalc_normals(cres)
+        fork_obj = geom.join([hub, pin_cam, cres], f_slug)
+        geom.smooth(fork_obj, 35)
+        _reg_comp(fork_obj, f_asm, c_i, f_slug, f_title,
+                  _steel(), pivot=(fx, r_pt.y, r_pt.z),
+                  explode_dir=(0, 0, -1), explode_dist=0.05 + 0.02 * (c_i - 3))
+
+    # Spring-loaded star detent roller arm (13236) + shoulder bolt & torsion spring
+    det_piv = Vector((-0.062, drum_c.y - 0.036, drum_c.z - 0.014))
+    det_roller = Vector((-0.062, drum_c.y - 0.004, drum_c.z - 0.018))
+    det_arm = geom.join([
+        geom.cylinder_between("det_arm_bar", det_piv, det_roller, 0.0035, segments=10),
+        _disc_x("det_roller_wheel", 0.0065, -0.065, -0.059, det_roller, 18),
+        hardware.place(hardware.hex_bolt("det_piv_bolt", 0.006, 0.018, flange=True),
+                       det_piv + Vector((-0.004, 0, 0)), (-1, 0, 0)),
+        hardware.place(hardware.coil_spring("det_torsion_spr", 0.012, 0.0016, 0.008, 4),
+                       det_piv, (-1, 0, 0)),
+    ], "shift_detent_arm_13236")
+    geom.smooth(det_arm, 35)
+    _reg_comp(det_arm, f_asm, 6, "detent_roller_arm",
+              "Shift star spring-loaded detent roller arm & pivot bolt (13236)",
+              materials.get("zinc_steel"), pivot=tuple(det_piv),
+              explode_dir=(-1, 0, -0.3), explode_dist=0.10)
+
+
+def _oil_pump():
+    """Fiche E1330: internal trochoid lubrication pump (16082), 4/5-lobe inner & outer sintered rotors,
+    39T driven pump gear meshing behind the clutch basket, relief valve (16130), and 3x M6 flange bolts."""
+    pump_c = Vector((-0.072, CLUTCH.y - 0.018, CLUTCH.z - 0.098))
+    asm = parts.register_assembly(
+        SYSTEM, 38, "oil_pump",
+        "Trochoid engine oil pump, 39T drive gear & relief valve (E1330)",
+        pivot=tuple(pump_c), explode_dir=(-1, 0, -0.5), explode_dist=0.22,
+    )
+
+    # 1. Die-cast trochoid oil pump body & cover (16082)
+    housing = geom.join([
+        _disc_x("oil_pump_body", 0.028, -0.072, -0.050, pump_c, 32),
+        geom.cylinder_between("oil_pump_pickup_neck", pump_c + Vector((-0.060, 0, 0)),
+                              pump_c + Vector((-0.050, 0.010, -0.036)), 0.010, segments=16),
+    ], "oil_pump_16082")
+    geom.smooth(housing, 35)
+    _reg_comp(housing, asm, 1, "pump_housing",
+              "Die-cast trochoid oil pump housing & cover (16082)",
+              materials.get("cast_aluminium"), pivot=tuple(pump_c))
+
+    # 2. Inner 4-lobe & outer 5-lobe sintered gerotor / trochoid rotor pair
+    outer_r = _tube_x("trochoid_outer", 0.014, 0.022, -0.068, -0.056, pump_c, 28)
+    inner_pts = []
+    for i in range(32):
+        a = 2 * math.pi * i / 32
+        rr = 0.0115 + 0.0022 * math.cos(4 * a)
+        inner_pts.append((rr * math.cos(a), rr * math.sin(a)))
+    inner_r = geom.slab("trochoid_inner", inner_pts, 0.0, 0.0115)
+    for v in inner_r.data.vertices:
+        ly, lz, lx = v.co
+        v.co = (-0.062 + lx, pump_c.y + ly, pump_c.z + lz)
+    inner_r.data.update()
+    geom.recalc_normals(inner_r)
+    geom.triangulate(inner_r)
+    rotors = geom.join([outer_r, inner_r, _disc_x("pump_shaft", 0.0055, -0.094, -0.046, pump_c, 18)],
+                       "trochoid_rotors")
+    geom.smooth(rotors, 35)
+    _reg_comp(rotors, asm, 2, "trochoid_rotor_set",
+              "Sintered 4/5-lobe inner & outer trochoid pump rotors & shaft (16154)",
+              _steel(), pivot=(-0.062, pump_c.y, pump_c.z),
+              explode_dir=(-1, 0, 0), explode_dist=0.06)
+
+    # 3 & 4. 39T driven oil-pump gear (16085) + retaining circlip (480)
+    p_gear = gear("oil_pump_gear_39t", 39, 0.044, 0.007, pump_c, -0.088, bore=0.006)
+    wins = [geom.cylinder(f"op_gwin_{i}", 0.006, 0.020, segments=14, axis="X",
+                          center=(-0.088, pump_c.y + 0.025 * math.cos(2 * math.pi * i / 5),
+                                  pump_c.z + 0.025 * math.sin(2 * math.pi * i / 5)))
+            for i in range(5)]
+    geom.boolean_difference(p_gear, wins)
+    geom.smooth(p_gear, 35)
+    _reg_comp(p_gear, asm, 3, "pump_driven_gear_39t",
+              "39T oil-pump driven spur gear (16085)",
+              materials.get("plastic_black_gloss"), pivot=(-0.088, pump_c.y, pump_c.z),
+              explode_dir=(-1, 0, 0), explode_dist=0.11)
+
+    p_clip = hardware.place(hardware.circlip("op_gear_clip", 0.011, wire_d=0.001, internal=False),
+                            (-0.093, pump_c.y, pump_c.z), (-1, 0, 0))
+    geom.smooth(p_clip, 30)
+    _reg_comp(p_clip, asm, 4, "gear_circlip",
+              "Oil pump drive gear retaining circlip 11 mm (480)",
+              materials.get("black_oxide"), pivot=(-0.093, pump_c.y, pump_c.z),
+              explode_dir=(-1, 0, 0), explode_dist=0.15)
+
+    # 5. Spring-loaded oil pressure relief valve (16130: 75 psi / 520 kPa)
+    rv_p = pump_c + Vector((0.008, -0.026, -0.016))
+    relief = hardware.place(geom.join([
+        hardware.hex_bolt("op_relief_body", 0.014, 0.022, flange=True),
+        hardware.washer("op_relief_crush", 0.0142, 0.020, 0.0016),
+    ], "oil_relief_16130"), rv_p, (0, 0, -1))
+    geom.smooth(relief, 35)
+    _reg_comp(relief, asm, 5, "pressure_relief_valve",
+              "520 kPa spring-loaded oil pressure relief valve (16130)",
+              materials.get("zinc_steel"), pivot=tuple(rv_p),
+              explode_dir=(0, 0, -1), explode_dist=0.09, torque_nm=15)
+
+    # 6..8. 3x M6x22 pump mounting flange bolts (92154)
+    for b_i, ang_d in enumerate((30.0, 150.0, 270.0), start=1):
+        ar = math.radians(ang_d)
+        bp = (-0.073, pump_c.y + 0.024 * math.cos(ar), pump_c.z + 0.024 * math.sin(ar))
+        ob = hardware.place(hardware.hex_bolt(f"op_bolt_{b_i}", 0.006, 0.022, flange=True), bp, (-1, 0, 0))
+        geom.smooth(ob, 35)
+        _reg_comp(ob, asm, 5 + b_i, f"pump_mount_bolt_{b_i}",
+                  f"Oil pump mounting flange bolt M6x22 #{b_i} (92154)",
+                  materials.get("zinc_steel"), pivot=bp,
+                  explode_dir=(-1, 0, 0), explode_dist=0.09, torque_nm=10)

@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>KV650 — KLE650 3D Engineering BOM &amp; Teardown</title>
-    <meta name="description" content="100x screw-level 3D mechanical engineering teardown, hierarchical bill of materials and kinematics analyzer for the Kawasaki Versys 650 (KLE650)." />
+    <meta name="description" content="100x screw-level 3D mechanical engineering teardown, CAD cross-section slicer, Vernier caliper, hierarchical bill of materials and kinematics analyzer for the Kawasaki Versys 650 (KLE650)." />
     <meta name="theme-color" content="#2f7d4f" />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232f7d4f'/%3E%3Ccircle cx='9' cy='20' r='5' fill='none' stroke='white' stroke-width='2.4'/%3E%3Ccircle cx='23' cy='20' r='5' fill='none' stroke='white' stroke-width='2.4'/%3E%3Cpath d='M9 20 14 12h6l3 8' fill='none' stroke='white' stroke-width='2.4' stroke-linejoin='round'/%3E%3C/svg%3E" />
     <link rel="stylesheet" href="./src/style.css" />
@@ -21,7 +21,7 @@
           <div id="bom-stats" class="stats-strip" aria-live="polite">Loading BOM…</div>
         </header>
         <div id="parts-panel">
-          <input id="search" type="search" placeholder="Search BOM code, M6 bolt, 6004, gasket…" autocomplete="off" />
+          <input id="search" type="search" placeholder="Search BOM code, M6 bolt, ABS, shift drum…" autocomplete="off" />
           <div id="filters" class="filter-bar" role="toolbar" aria-label="Component filter">
             <button type="button" data-filter="all" aria-pressed="true">All</button>
             <button type="button" data-filter="assemblies" aria-pressed="false">Assemblies</button>
@@ -40,7 +40,7 @@
       <main id="stage">
         <div id="viewport"></div>
 
-        <div id="scale-hud" aria-label="Optical magnification and physical scale">
+        <div id="scale-hud" aria-label="Optical magnification, CAD projection and tools">
           <div class="zoom-top">
             <strong id="zoom-out">1.0×</strong>
             <span id="fov-out">FOV 2750 mm</span>
@@ -51,10 +51,24 @@
             <button type="button" data-zoom="50">50×</button>
             <button type="button" data-zoom="100">100×</button>
           </div>
+          <div class="cad-tools-row" role="group" aria-label="CAD projection and metrology">
+            <button type="button" id="proj-persp" aria-pressed="true" title="Perspective camera (O)">Persp</button>
+            <button type="button" id="proj-ortho" aria-pressed="false" title="True-scale orthographic blueprint projection (O)">Ortho</button>
+            <button type="button" id="measure-btn" aria-pressed="false" title="3D point-to-point Vernier caliper (M)">Measure</button>
+            <button type="button" id="callouts-btn" aria-pressed="false" title="3D fiche callout pins &amp; torques (C)">Callouts</button>
+          </div>
           <div class="scale-row">
             <div id="scale-bar" class="scale-bar" style="width: 80px"></div>
             <span id="scale-label">500 mm</span>
           </div>
+        </div>
+
+        <div id="caliper-hud" hidden aria-live="polite">
+          <div class="caliper-main">
+            <strong id="caliper-dist">Measure mode</strong>
+            <button type="button" id="caliper-clear" title="Clear measurement">Clear</button>
+          </div>
+          <div id="caliper-delta" class="caliper-sub">Click Point A on any visible or sectioned 3D surface</div>
         </div>
 
         <details id="dyno" open>
@@ -90,6 +104,17 @@
             <label class="slider">Front travel <input id="front" type="range" min="0" max="150" step="1" value="0" /></label>
             <label class="slider">Rear travel <input id="rear" type="range" min="0" max="145" step="1" value="0" /></label>
             <label class="slider">Steering <input id="steer" type="range" min="-35" max="35" step="1" value="0" /></label>
+            <div class="row aux-controls">
+              <label>Screen
+                <select id="windscreen" title="4-position height-adjustable windscreen (80 mm range)">
+                  <option value="0">Pos 1 (Low)</option>
+                  <option value="1">Pos 2 (+27 mm)</option>
+                  <option value="2">Pos 3 (+53 mm)</option>
+                  <option value="3">Pos 4 (+80 mm)</option>
+                </select>
+              </label>
+              <button type="button" id="sidestand" aria-pressed="false" title="Deploy or stow forged side stand">Stand: Up</button>
+            </div>
           </div>
         </details>
 
@@ -110,13 +135,30 @@
               <option value="hidden">Hidden (naked)</option>
             </select>
           </label>
-          <label class="slider">Explode <input id="explode" type="range" min="0" max="1" step="0.01" value="0" /></label>
-          <select id="explode-mode" aria-label="Explosion scope">
-            <option value="all">All systems</option>
-            <option value="deep">Full teardown (every screw)</option>
-            <option value="system">Selected system</option>
-            <option value="assembly">Selected assembly's components</option>
-          </select>
+          <div class="explode-group">
+            <button type="button" id="play-teardown" aria-pressed="false" title="Play sequenced 3-stage helical-unscrewing teardown">▶ Teardown</button>
+            <label class="slider">Explode <input id="explode" type="range" min="0" max="1" step="0.01" value="0" /></label>
+            <select id="explode-mode" aria-label="Explosion scope">
+              <option value="all">All systems</option>
+              <option value="deep">Full teardown (every screw)</option>
+              <option value="system">Selected system</option>
+              <option value="assembly">Selected assembly's components</option>
+            </select>
+            <span id="teardown-stage" class="stage-pill" hidden>Assembled</span>
+          </div>
+          <div class="section-group">
+            <label class="toggle">Section
+              <select id="section-axis" aria-label="3D cross-section plane axis">
+                <option value="off">Off</option>
+                <option value="x">X · Left/Right</option>
+                <option value="y">Y · Top/Bottom</option>
+                <option value="z">Z · Front/Rear</option>
+              </select>
+            </label>
+            <input id="section-pos" type="range" min="-0.46" max="0.46" step="0.001" value="0" hidden aria-label="Section plane offset" />
+            <span id="section-mm" class="mono-pill" hidden>0 mm</span>
+            <button type="button" id="section-flip" hidden title="Flip cross-section direction">Flip</button>
+          </div>
           <label class="toggle"><input id="cutaway" type="checkbox" /> Cutaway</label>
           <label class="toggle"><input id="ao" type="checkbox" checked /> AO</label>
         </div>

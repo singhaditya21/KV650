@@ -169,6 +169,8 @@ _LIBRARY = {
     "slide_bush": dict(color=srgb("#6b5a4a"), metallic=0.6, roughness=0.45),
     "spring_steel": dict(color=srgb("#2c2e31"), metallic=1.0, roughness=0.42),
     "copper_washer": dict(color=srgb("#b87333"), metallic=1.0, roughness=0.35),
+    "copper_winding": dict(color=srgb("#c86d3b"), metallic=1.0, roughness=0.26),
+    "braided_hose": dict(color=srgb("#222428"), metallic=0.45, roughness=0.48),
     "brass": dict(color=srgb("#c79c42"), metallic=1.0, roughness=0.28),
     "bearing_steel": dict(color=srgb("#b8bbbf"), metallic=1.0, roughness=0.25),
     "black_oxide": dict(color=srgb("#25272a"), metallic=0.92, roughness=0.38),

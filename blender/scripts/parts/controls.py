@@ -100,17 +100,21 @@ def _handlebar():
     _comp(asm, 1, "handlebar_tube", "22.2 mm tubular steel handlebar (46003)",
           bar, "black_anodised", (0, 0, 1), 0.06)
 
-    # 2 & 3. Forged lower riser pedestals (46012A) bolted through top yoke on rubber dampers
+    # 2 & 3. Forged lower riser pedestals (46012A) w/ M8 tapped female bores bolted through top yoke on rubber dampers
     n = 2
     for s, side in ((-1, "right"), (1, "left")):
         rx = s * 0.042
-        ped = geom.box(f"riser_lower_{side}", (0.028, 0.040, 0.036),
+        ped = geom.box(f"riser_lower_{side}", (0.028, 0.046, 0.036),
                        center=(rx, CLAMP.y, CLAMP.z - 0.018))
         geom.bevel(ped, 0.004, segments=2)
         geom.apply_modifiers(ped)
         geom.boolean_difference(ped, [
             geom.cylinder(f"riser_saddle_{side}", 0.0113, 0.040, segments=20, axis="X",
                           center=(rx, CLAMP.y, CLAMP.z)),
+            geom.cylinder(f"riser_tap_{side}_0", 0.0034, 0.022, segments=16, axis="Z",
+                          center=(rx, CLAMP.y - 0.0155, CLAMP.z - 0.010)),
+            geom.cylinder(f"riser_tap_{side}_1", 0.0034, 0.022, segments=16, axis="Z",
+                          center=(rx, CLAMP.y + 0.0155, CLAMP.z - 0.010)),
         ])
         stud = hw_lib.threaded_shank(f"riser_stud_{side}", 0.010, 0.032)
         hw_lib.place(stud, (rx, CLAMP.y, CLAMP.z - 0.036), (0, 0, 1))
@@ -119,16 +123,22 @@ def _handlebar():
               riser, "black_anodised", (0, 0, -1), 0.05)
         n += 1
 
-    # 4. Sculpted bridge-style upper handlebar clamp (46012, kaw_top_cockpit.png)
-    bridge = geom.box("bar_bridge_clamp", (0.114, 0.042, 0.018),
+    # 4. Sculpted bridge-style upper handlebar clamp (46012, kaw_top_cockpit.png) w/ 4 x M8 clearance bores
+    bridge = geom.box("bar_bridge_clamp", (0.114, 0.048, 0.018),
                       center=(0.0, CLAMP.y, CLAMP.z + 0.009))
     geom.bevel(bridge, 0.004, segments=2)
     geom.apply_modifiers(bridge)
-    cutters = [
-        geom.cylinder("bridge_bar_bore", 0.0113, 0.130, segments=20, axis="X", center=tuple(CLAMP)),
-        geom.box("bridge_center_pocket", (0.044, 0.020, 0.016), center=(0.0, CLAMP.y, CLAMP.z + 0.014)),
-    ]
-    geom.boolean_difference(bridge, cutters)
+    geom.boolean_difference(bridge, [
+        geom.cylinder("bridge_bar_bore", 0.0112, 0.130, segments=20, axis="X", center=tuple(CLAMP)),
+    ])
+    geom.boolean_difference(bridge, [
+        geom.box("bridge_center_pocket", (0.044, 0.020, 0.012), center=(0.0, CLAMP.y, CLAMP.z + 0.015)),
+    ])
+    geom.boolean_difference(bridge, [
+        geom.cylinder(f"bridge_bolt_bore_{b_k}", 0.0040, 0.030, segments=16, axis="Z",
+                      center=(rx, CLAMP.y + dy, CLAMP.z + 0.009))
+        for b_k, (rx, dy) in enumerate(((-0.042, -0.0155), (-0.042, 0.0155), (0.042, -0.0155), (0.042, 0.0155)))
+    ])
     _comp(asm, n, "upper_bridge_clamp", "Sculpted bridge handlebar upper clamp (46012)",
           bridge, "black_anodised", (0, 0, 1), 0.11)
     n += 1
@@ -136,7 +146,7 @@ def _handlebar():
     # 5..8. 4x M8x28 stainless socket-head Allen cap bolts (120B)
     b_idx = 1
     for rx in (-0.042, 0.042):
-        for dy in (-0.013, 0.013):
+        for dy in (-0.0155, 0.0155):
             bp = (rx, CLAMP.y + dy, CLAMP.z + 0.018)
             sb = hw_lib.place(hw_lib.socket_bolt(f"riser_allen_{b_idx}", 0.008, 0.028), bp, (0, 0, 1))
             _comp(asm, n, f"clamp_socket_bolt_{b_idx}",

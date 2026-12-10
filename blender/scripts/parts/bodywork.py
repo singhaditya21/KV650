@@ -174,11 +174,19 @@ def _fuel_tank():
           "Candy Lime Green sculpted tank flank, left",
           flank_l, lime_green(), (1, 0, 0.3), 0.08, smooth_deg=50)
 
-    # 4..12. Brushed-alloy aircraft fuel filler flange ring (51049) + hinged cap + 7x M5 Allen bolts
+    # 4..12. Brushed-alloy aircraft fuel filler flange ring (51049) w/ 7 counterbored M5 holes + hinged cap + 7x M5 Allen bolts
     cap_c = Vector((0.0, -0.095, 1.076))
     ring = hw_lib.place(geom.revolve("tank_cap_ring", [
         (0.028, 0.0), (0.052, 0.0), (0.054, 0.003), (0.050, 0.007), (0.028, 0.007),
-    ], segments=40, axis="Z", closed_profile=True), cap_c, (0, 0, 1))
+    ], segments=48, axis="Z", closed_profile=True), cap_c, (0, 0, 1))
+    ring_bores = []
+    for b_i in range(7):
+        ang = math.radians(90.0 + 360.0 * b_i / 7.0)
+        bx = cap_c.x + 0.041 * math.cos(ang)
+        by = cap_c.y + 0.041 * math.sin(ang)
+        ring_bores.append(geom.cylinder(f"tcr_bore_{b_i}", 0.0027, 0.020, segments=16, axis="Z",
+                                        center=(bx, by, cap_c.z + 0.0035)))
+    geom.boolean_difference(ring, ring_bores)
     _comp(asm, 4, "aircraft_filler_ring", "Brushed-alloy fuel filler bezel ring (51049)",
           ring, "brushed_aluminium", (0, 0, 1), 0.14)
 
@@ -247,8 +255,8 @@ def _fuel_tank():
 # Rakes forward from y = -0.25..-0.32 out to the sharp beak cheek y = -0.648,
 # completely exposing the black DOHC cylinder, head, clutch cover and diamond frame!
 UPPER_SHOULDER_YZ = [
-    (-0.205, 1.036), (-0.330, 1.033), (-0.435, 1.012), (-0.548, 0.946),
-    (-0.525, 0.916), (-0.365, 0.902), (-0.215, 0.892),
+    (-0.205, 1.036), (-0.330, 1.033), (-0.435, 1.012), (-0.585, 0.938),
+    (-0.558, 0.912), (-0.365, 0.902), (-0.215, 0.892),
 ]
 
 LOWER_WING_YZ = [
@@ -349,9 +357,9 @@ def _side_panels():
 # Notice how the upper brow reaches y = -0.791 at z = 0.953 while the lower jaw sits higher (z_bot = 0.86..0.93),
 # leaving a crisp overhanging brow above the forward-facing twin headlights and protruding flat lower beak!
 NOSE_STATIONS = [
-    (-0.465, 1.072, 0.895, 0.176),
-    (-0.560, 1.084, 0.875, 0.168),
-    (-0.650, 1.060, 0.862, 0.148),
+    (-0.465, 1.072, 0.895, 0.181),
+    (-0.560, 1.084, 0.875, 0.175),
+    (-0.650, 1.060, 0.862, 0.151),
     (-0.715, 1.018, 0.866, 0.120),
     (-0.762, 0.982, 0.905, 0.080),
     (-0.791, 0.958, 0.936, 0.032),
@@ -531,18 +539,24 @@ def _windscreen():
         for i in range(cols):
             a = j * (cols + 1) + i
             faces.append((a, a + 1, a + cols + 2, a + cols + 1))
-    screen = geom.mesh_object("windscreen_39154", verts, faces)
-    mod = screen.modifiers.new("Thickness", "SOLIDIFY")
-    mod.thickness = 0.0038
-    geom.apply_modifiers(screen)
-    _comp(asm, 1, "polycarbonate_screen",
-          "Contoured 4 mm optical polycarbonate windscreen (39154)",
-          screen, "glass_clear", tuple(fwd), 0.12, smooth_deg=60)
-
     def _screen_pt(sx, v_frac):
         u = sx / 0.148
         sag = 0.042 * u * u
         return bottom + up * (v_frac * height) - fwd * sag + Vector((sx, 0, 0))
+
+    mount_uv = [(-0.084, 0.22), (0.084, 0.22), (-0.084, 0.44), (0.084, 0.44)]
+    screen = geom.mesh_object("windscreen_39154", verts, faces)
+    mod = screen.modifiers.new("Thickness", "SOLIDIFY")
+    mod.thickness = 0.0038
+    geom.apply_modifiers(screen)
+    geom.boolean_difference(screen, [
+        geom.cylinder_between(f"ws_mhole_{m_i}", _screen_pt(sx, vf) - fwd * 0.014,
+                              _screen_pt(sx, vf) + fwd * 0.014, 0.0028, segments=18)
+        for m_i, (sx, vf) in enumerate(mount_uv, start=1)
+    ])
+    _comp(asm, 1, "polycarbonate_screen",
+          "Contoured 4 mm optical polycarbonate windscreen (39154)",
+          screen, "glass_clear", tuple(fwd), 0.12, smooth_deg=60)
 
     n = 2
     for s, side, pno in ((-1, "right", "39137A"), (1, "left", "39137B")):
@@ -571,7 +585,6 @@ def _windscreen():
           latch, "plastic_black_textured", (1, 0, 0), 0.09)
     n += 1
 
-    mount_uv = [(-0.084, 0.22), (0.084, 0.22), (-0.084, 0.44), (0.084, 0.44)]
     for m_i, (sx, vf) in enumerate(mount_uv, start=1):
         mp = _screen_pt(sx, vf)
         scr = _fairing_screw(f"ws_allen_{m_i}", mp + fwd * 0.0022, fwd, d=0.005, length=0.018)
@@ -1047,19 +1060,34 @@ def _lower_cowl():
         pivot=(0.0, -0.14, 0.28), explode_dir=(0, -0.3, -1), explode_dist=0.20,
     )
 
-    # Angular vented 2027 belly-pan profile leaving the Starburst clutch cover completely exposed above z = 0.34!
+    # Angular multi-vented 2027 belly-pan profile leaving the Starburst clutch cover exposed above z = 0.34!
     outline_yz = [
-        (-0.215, 0.385), (-0.258, 0.310), (-0.242, 0.220), (-0.155, 0.192),
-        (-0.025, 0.205), (0.012, 0.258), (-0.075, 0.285), (-0.155, 0.325),
+        (-0.220, 0.388), (-0.268, 0.312), (-0.250, 0.218), (-0.155, 0.190),
+        (-0.022, 0.204), (0.016, 0.258), (-0.075, 0.286), (-0.155, 0.326),
     ]
     right = panel("belly_pan_right", yz_px(outline_yz),
                   lambda y, z: 0.136 - 0.22 * max(0.0, 0.26 - z),
                   thickness=0.0035, side=-1)
+    vent_1 = [(-0.215, 0.292), (-0.172, 0.304), (-0.162, 0.288), (-0.205, 0.276)]
+    vent_2 = [(-0.184, 0.252), (-0.122, 0.268), (-0.112, 0.252), (-0.174, 0.236)]
+    geom.boolean_difference(right, [
+        geom.prism("bp_vent_1", vent_1, -0.135, 0.090),
+        geom.prism("bp_vent_2", vent_2, -0.135, 0.090),
+        geom.cylinder("bp_mhole_1", 0.0033, 0.060, segments=16, axis="X", center=(-0.136, -0.205, 0.345)),
+        geom.cylinder("bp_mhole_2", 0.0033, 0.060, segments=16, axis="X", center=(-0.124, -0.045, 0.242)),
+    ])
     left = mirror_x(right, "belly_pan_left")
-    _comp(asm, 1, "belly_pan_right", "Right lower engine cowling guard (55028)",
+    _comp(asm, 1, "belly_pan_right", "Right vented lower engine cowling guard (55028)",
           right, "plastic_black_textured", (-1, -0.2, -0.4), 0.10, smooth_deg=40)
-    _comp(asm, 2, "belly_pan_left", "Left lower engine cowling guard (55028A)",
+    _comp(asm, 2, "belly_pan_left", "Left vented lower engine cowling guard (55028A)",
           left, "plastic_black_textured", (1, -0.2, -0.4), 0.10, smooth_deg=40)
+
+    chin = geom.box("belly_chin_bridge", (0.236, 0.048, 0.056), center=(0.0, -0.246, 0.248))
+    geom.bevel(chin, 0.008, segments=2)
+    geom.apply_modifiers(chin)
+    geom.boolean_difference(chin, [
+        geom.box("chin_header_relief", (0.168, 0.065, 0.044), center=(0.0, -0.240, 0.262)),
+    ])
 
     mounts = [
         (-1, "right", 1, (-0.136, -0.205, 0.345)),
@@ -1068,11 +1096,19 @@ def _lower_cowl():
         (1, "left", 4, (0.124, -0.045, 0.242)),
     ]
     n = 3
+    _comp(asm, n, "belly_chin_cross_bridge", "Front lower-cowl header guard cross-bridge (55028D)",
+          chin, "plastic_black_textured", (0, -1, -0.3), 0.12)
+    n += 1
+
     for s, side, idx_m, (mx, my, mz) in mounts:
         stay = geom.box(f"lc_stay_{idx_m}", (0.018, 0.026, 0.036),
                         center=(mx - s * 0.011, my, mz + 0.010))
         geom.bevel(stay, 0.002, segments=2)
         geom.apply_modifiers(stay)
+        geom.boolean_difference(stay, [
+            geom.cylinder(f"lc_stay_tap_{idx_m}", 0.0026, 0.024, segments=16, axis="X",
+                          center=(mx - s * 0.011, my, mz)),
+        ])
         _comp(asm, n, f"engine_mount_bracket_{idx_m}",
               f"Stamped steel lower-cowl stay #{idx_m}, {side}",
               stay, "satin_black_frame", (s, 0, 0), 0.05)

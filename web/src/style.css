@@ -191,12 +191,26 @@ html, body { margin: 0; height: 100%; background: var(--bg); }
   cursor: pointer;
 }
 .zoom-presets button:hover { border-color: var(--accent); }
-.zoom-presets button[aria-pressed="true"] {
+.zoom-presets button[aria-pressed="true"],
+.cad-tools-row button[aria-pressed="true"] {
   background: var(--accent-soft);
   color: var(--accent);
   border-color: var(--accent);
   font-weight: 600;
 }
+.cad-tools-row { display: flex; gap: 4px; }
+.cad-tools-row button {
+  flex: 1;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--ink);
+  border-radius: 5px;
+  padding: 3px 6px;
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+.cad-tools-row button:hover { border-color: var(--accent); }
 .scale-row { display: flex; align-items: center; gap: 8px; padding-top: 2px; }
 .scale-bar {
   height: 6px;
@@ -241,6 +255,12 @@ html, body { margin: 0; height: 100%; background: var(--bg); }
   cursor: pointer;
 }
 #toolbar button:hover { border-color: var(--accent); }
+#toolbar button[aria-pressed="true"] {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: var(--accent);
+  font-weight: 600;
+}
 #toolbar select {
   border: 1px solid var(--line);
   background: var(--panel);
@@ -249,6 +269,19 @@ html, body { margin: 0; height: 100%; background: var(--bg); }
   padding: 4px 6px;
   font: inherit;
 }
+.explode-group, .section-group { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+.section-group input[type="range"] { width: 105px; accent-color: var(--accent); }
+.stage-pill, .mono-pill {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  white-space: nowrap;
+}
+.stage-pill[hidden], .mono-pill[hidden], #section-pos[hidden], #section-flip[hidden] { display: none; }
 .slider, .toggle { display: flex; align-items: center; gap: 7px; color: var(--muted); }
 .slider input { width: 125px; accent-color: var(--accent); }
 .toggle input { accent-color: var(--accent); }
@@ -398,6 +431,115 @@ html, body { margin: 0; height: 100%; background: var(--bg); }
   white-space: nowrap;
 }
 #card .src-manual { background: var(--accent-soft); color: var(--accent); }
+#card .src-schedule { background: var(--bg); color: var(--muted); }
+#card .svc-note { color: var(--muted); font-size: 11px; margin: 8px 0 0; line-height: 1.35; }
+
+/* 3D Vernier Caliper Readout Banner & CAD Overlay Layer */
+#caliper-hud {
+  position: absolute;
+  top: 138px;
+  left: 274px;
+  min-width: 245px;
+  max-width: 340px;
+  padding: 8px 11px;
+  background: color-mix(in srgb, var(--panel) 92%, transparent);
+  backdrop-filter: blur(8px);
+  border: 1px solid #f59e0b;
+  border-radius: 9px;
+  font-size: 12px;
+  z-index: 3;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.14);
+}
+#caliper-hud[hidden] { display: none; }
+.caliper-main { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+#caliper-dist {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 15px;
+  font-weight: 700;
+  color: #d97706;
+}
+#caliper-clear {
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--muted);
+  border-radius: 5px;
+  padding: 2px 7px;
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+#caliper-clear:hover { border-color: #f59e0b; color: var(--ink); }
+.caliper-sub {
+  margin-top: 3px;
+  color: var(--muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  line-height: 1.35;
+}
+
+#cad-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 1;
+}
+.caliper-pin {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 18px;
+  height: 18px;
+  margin-left: -9px;
+  margin-top: -9px;
+  border-radius: 50%;
+  background: #f59e0b;
+  color: #111;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10.5px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid #fff;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.35);
+}
+.caliper-pin[hidden], .callout-layer[hidden], .callout-pin[hidden] { display: none; }
+
+.callout-pin {
+  position: absolute;
+  top: 0;
+  left: 0;
+  margin-left: 8px;
+  margin-top: -11px;
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--panel) 90%, transparent);
+  color: var(--ink);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10.5px;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.16);
+  white-space: nowrap;
+}
+.callout-pin:hover, .callout-pin.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+  z-index: 2;
+}
+.callout-pin .c-num { font-weight: 700; color: var(--accent); }
+.callout-pin .c-meta { color: var(--muted); }
+.callout-pin.active .c-meta { color: var(--accent); }
+
+#dyno .aux-controls { padding-top: 2px; border-top: 1px dashed var(--line); }
+#dyno .aux-controls label { display: flex; align-items: center; gap: 5px; font-size: 11.5px; }
+#dyno .aux-controls select, #dyno .aux-controls button { font-size: 11.5px; padding: 3px 6px; }
 #card .src-schedule { background: var(--bg); color: var(--muted); }
 #card .svc-note { font-size: 11px; color: var(--muted); margin: 8px 0 0; }
 

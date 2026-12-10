@@ -303,8 +303,15 @@ def _cylinder_block():
     block = geom.join(pieces, "cylinder_block_11005")
     bores = [geom.cylinder(f"cyl_liner_bore_{s}", refs.BORE / 2, height * 2.2, segments=40, axis="Z",
                            center=(s * PITCH / 2, 0.0, height / 2)) for s in (-1, 1)]
-    # Right-side cam-chain tunnel through the block (-X is right side).
+    # Right-side cam-chain tunnel through the block (-X is right side) + 6 x M10 head-bolt bores & 2 x M6 tunnel bores.
     bores.append(geom.box("cyl_cam_tunnel", (0.022, 0.056, height * 2.4), center=(-w / 2 + 0.014, 0.0, height / 2)))
+    for j, (bx, by) in enumerate([(-0.092, -0.048), (0.0, -0.048), (0.092, -0.048),
+                                  (-0.092, 0.048), (0.0, 0.048), (0.092, 0.048)]):
+        bores.append(geom.cylinder(f"cyl_hb_bore_{j}", 0.0052, height * 2.2, segments=18, axis="Z",
+                                   center=(bx, by, height / 2)))
+    for j, dy in enumerate((-0.034, 0.034)):
+        bores.append(geom.cylinder(f"cyl_tb_bore_{j}", 0.0026, 0.044, segments=16, axis="Z",
+                                   center=(-w / 2 + 0.006, dy, height - 0.018)))
     geom.boolean_difference(block, bores)
     _on_cylinder(block, BLOCK_BASE)
     add("cylinder_casting", "Twin-bore die-cast aluminium cylinder block (11005, 2 x 83.0 mm)",
@@ -385,7 +392,9 @@ def _cylinder_head():
         pieces.append(geom.box(f"front_mount_lug_{s}", (0.022, 0.040, 0.030),
                                center=(s * (w / 2 - 0.010), -h / 2 - 0.012, height * 0.70)))
     head = geom.join(pieces, "cylinder_head_11008")
-    # Hollow upper valvetrain gallery & exhaust/intake port throats.
+    # Hollow upper valvetrain gallery, exhaust/intake port throats, 6 x M10 head-bolt bores & 2 x M10 spark-plug bores.
+    h_bolts_xy = [(-0.092, -0.048), (0.0, -0.048), (0.092, -0.048),
+                  (-0.092, 0.048), (0.0, 0.048), (0.092, 0.048)]
     h_cuts = [geom.box("head_cam_gallery", (w - 0.024, h - 0.024, height * 0.44),
                        center=(0.0, 0.0, height * 0.82))]
     for s in (-1, 1):
@@ -393,6 +402,11 @@ def _cylinder_head():
                                     center=(s * PITCH / 2, -h / 2, height * 0.40)))
         h_cuts.append(geom.cylinder(f"in_throat_{s}", 0.017, 0.050, segments=22, axis="Y",
                                     center=(s * PITCH / 2, h / 2, height * 0.58)))
+        h_cuts.append(geom.cylinder(f"plug_bore_{s}", 0.0046, height * 0.70, segments=18, axis="Z",
+                                    center=(s * PITCH / 2, 0.0, height * 0.30)))
+    for j, (bx, by) in enumerate(h_bolts_xy):
+        h_cuts.append(geom.cylinder(f"head_bolt_bore_{j}", 0.0053, height * 1.4, segments=18, axis="Z",
+                                    center=(bx, by, height * 0.40)))
     geom.boolean_difference(head, h_cuts)
     _on_cylinder(head, DECK)
     add("head_casting", "DOHC 8-valve cylinder head casting (11008)", head, "engine_black", CYL_AXIS, 0.10)
@@ -432,6 +446,11 @@ def _cylinder_head():
         cap = geom.box(f"cam_cap_{cname}", (0.024, 0.112, 0.016), center=(cx, 0.0, height * 0.84))
         geom.bevel(cap, 0.002, segments=2)
         geom.apply_modifiers(cap)
+        geom.boolean_difference(cap, [
+            geom.cylinder(f"cc_bore_{c_idx}_{m}", 0.0033, 0.026, segments=16, axis="Z",
+                          center=(cx, cy_off, height * 0.84))
+            for m, cy_off in enumerate((-0.048, -0.020, 0.020, 0.048))
+        ])
         _on_cylinder(cap, DECK)
         add(f"camshaft_cap_{cname}", f"Dual-journal camshaft bearing cap, {cname}",
             cap, "cast_aluminium", CYL_AXIS, 0.19)
@@ -507,6 +526,17 @@ def _head_cover():
     wells = [geom.cylinder(f"hc_well_{i}", 0.009, 0.012, segments=18, axis="Z", center=(x, y, height))
              for i, (x, y) in enumerate(bolt_xy)]
     geom.boolean_difference(cover, wells)
+    through_cuts = [geom.cylinder(f"hc_bolt_bore_{i}", 0.0033, height * 2.4, segments=16, axis="Z",
+                                  center=(x, y, height / 2))
+                    for i, (x, y) in enumerate(bolt_xy)]
+    for s in (-1, 1):
+        through_cuts.append(geom.cylinder(f"hc_plug_well_{s}", 0.0125, height * 2.4, segments=24, axis="Z",
+                                          center=(s * PITCH / 2, 0.0, height / 2)))
+    for j, sx in enumerate((-0.022, 0.022)):
+        through_cuts.append(geom.cylinder(f"hc_kca_tap_{j}", 0.0026, 0.018, segments=16, axis="Z",
+                                          center=(sx, -0.008, height - 0.005)))
+    through_cuts.append(geom.box("hc_kca_port", (0.026, 0.022, 0.020), center=(0.0, -0.008, height)))
+    geom.boolean_difference(cover, through_cuts)
     _on_cylinder(cover, HEAD_TOP)
     add("cover_casting", "Cylinder head valve cover casting (14091)", cover, "engine_black", CYL_AXIS, 0.14)
 
@@ -544,13 +574,21 @@ def _head_cover():
             hb, "zinc_steel", CYL_AXIS, 0.26 + 0.01 * k)
 
     # KCA secondary air-suction reed valve (12021), cap elbow (11065), hose clip (92171) & 2 x M6 bolts (92154).
-    reed = geom.box("kca_reed_12021", (0.048, 0.038, 0.005), center=(0.0, -0.008, height + 0.001))
+    reed = geom.box("kca_reed_12021", (0.052, 0.038, 0.005), center=(0.0, -0.008, height + 0.001))
+    geom.boolean_difference(reed, [
+        geom.cylinder(f"kca_r_hole_{j}", 0.0032, 0.016, segments=16, axis="Z", center=(sx, -0.008, height + 0.001))
+        for j, sx in enumerate((-0.022, 0.022))
+    ])
     _on_cylinder(reed, HEAD_TOP)
     add("kca_reed_valve", "KCA clean-air reed valve assembly (12021)", reed, "stainless_steel", CYL_AXIS, 0.21)
 
-    cap_base = geom.box("kca_cap_base", (0.052, 0.042, 0.010), center=(0.0, -0.008, height + 0.008))
+    cap_base = geom.box("kca_cap_base", (0.056, 0.042, 0.010), center=(0.0, -0.008, height + 0.008))
     geom.bevel(cap_base, 0.003, segments=2)
     geom.apply_modifiers(cap_base)
+    geom.boolean_difference(cap_base, [
+        geom.cylinder(f"kca_c_hole_{j}", 0.0032, 0.024, segments=16, axis="Z", center=(sx, -0.008, height + 0.008))
+        for j, sx in enumerate((-0.022, 0.022))
+    ])
     spigot = geom.cylinder_between("kca_spigot", (0.0, -0.008, height + 0.012), (0.0, 0.028, height + 0.026),
                                    0.0085, segments=18)
     kca_cap = geom.join([cap_base, spigot], "kca_cap_11065")
@@ -1152,24 +1190,51 @@ def _muffler():
     ], "muffler_49070")
     add("silencer_body", "Underslung multi-chamber silencer assembly (49070)", silencer, None, (-1, 0, -0.2), 0.06)
 
-    # Outer brushed stainless heat-shield guard + 3 x M6 button-head Allen screws & insulating washers.
-    shield_pts = [section(0.16, 0.106, 0.118, 0.38), section(0.76, 0.114, 0.130, 0.38)]
-    shield_plate = geom.box("muffler_heat_shield", (0.003, 0.240, 0.088))
-    geom.bevel(shield_plate, 0.002, segments=2)
+    # Compound-curved 3D stamped stainless heat-shield guard + 3 x M6 button-head Allen screws & insulating washers.
+    def _shield_pt(t_val, phi):
+        c_pt = start + (end - start) * t_val
+        u = max(0.0, min(1.0, (t_val - 0.12) / 0.68))
+        rx = (0.092 + 0.008 * u) * 0.5 + 0.0055
+        rz = (0.110 + 0.012 * u) * 0.5 + 0.0055
+        cp, sp_s = math.cos(phi), math.sin(phi)
+        ox = rx * (abs(cp) ** 0.72)
+        oz = rz * (1.0 if sp_s >= 0 else -1.0) * (abs(sp_s) ** 0.78)
+        return c_pt - side * ox + up * oz
+
+    s_cols, s_rows = 16, 12
+    s_verts, s_faces = [], []
+    for i in range(s_cols + 1):
+        u = i / s_cols
+        phi_lo = -0.78 + 0.22 * max(0.0, 0.22 - u) / 0.22
+        phi_hi = 0.86 - 0.24 * max(0.0, u - 0.76) / 0.24
+        for j in range(s_rows + 1):
+            v = j / s_rows
+            phi = phi_lo + (phi_hi - phi_lo) * v
+            t_cur = 0.16 + 0.65 * u + 0.032 * (v - 0.5)
+            s_verts.append(tuple(_shield_pt(t_cur, phi)))
+    for i in range(s_cols):
+        for j in range(s_rows):
+            a = i * (s_rows + 1) + j
+            s_faces.append((a, a + s_rows + 1, a + s_rows + 2, a + 1))
+    shield_plate = geom.mesh_object("muffler_heat_shield", s_verts, s_faces)
+    s_mod = shield_plate.modifiers.new("Thickness", "SOLIDIFY")
+    s_mod.thickness = -0.0026
     geom.apply_modifiers(shield_plate)
-    angle_deg = math.degrees(math.atan2(axis.z, axis.y))
-    geom.transform(shield_plate, rotation_deg=(angle_deg, 0, 0), location=(-0.188, 0.285, 0.292))
-    del shield_pts
-    add("heat_shield", "Brushed stainless exhaust heat shield", shield_plate, "muffler_steel", (-1, 0, 0), 0.14)
-    for j, t_frac in enumerate((0.24, 0.50, 0.74)):
-        sp = start + (end - start) * t_frac + Vector((-0.054, 0, 0.005))
+    screw_mounts = [(_shield_pt(tf, 0.05), Vector((-1.0, 0.0, 0.05)).normalized()) for tf in (0.25, 0.50, 0.74)]
+    geom.boolean_difference(shield_plate, [
+        geom.cylinder_between(f"mhs_hole_{j}", pt + nrm * 0.012, pt - nrm * 0.012, 0.0032, segments=16)
+        for j, (pt, nrm) in enumerate(screw_mounts)
+    ])
+    add("heat_shield", "Sculpted brushed stainless exhaust heat shield (55020)", shield_plate, "muffler_steel", (-1, 0, 0), 0.14)
+    for j, (pt, nrm) in enumerate(screw_mounts):
+        sp = pt + nrm * 0.0026
         iw = hw_lib.washer(f"mhs_wash_{j}", 0.0064, 0.014, 0.0015)
-        hw_lib.place(iw, sp, (-1, 0, 0))
-        add(f"shield_washer_{j + 1}", f"Heat-shield thermal washer {j + 1}", iw, "gasket_paper", (-1, 0, 0), 0.18)
+        hw_lib.place(iw, sp, tuple(nrm))
+        add(f"shield_washer_{j + 1}", f"Heat-shield thermal washer {j + 1}", iw, "gasket_paper", tuple(nrm), 0.18)
         sb = hw_lib.button_bolt(f"mhs_bolt_{j}", 0.006, 0.014, flange=True)
-        hw_lib.place(sb, sp + Vector((-0.0018, 0, 0)), (-1, 0, 0))
+        hw_lib.place(sb, sp + nrm * 0.0016, tuple(nrm))
         add(f"shield_screw_{j + 1}", f"Heat-shield button Allen screw {j + 1} (M6 x 1.0 x 14)",
-            sb, "stainless_steel", (-1, 0, 0), 0.23)
+            sb, "stainless_steel", tuple(nrm), 0.23, torque_nm=8)
 
     # Rubber-isolated hanger hardware (fiche E1140: 2 x 92092 grommets, 2 x 92200 washers, M8 bolt 130 & locknut 92210).
     h_pos = Vector((-0.138, 0.218, 0.344))

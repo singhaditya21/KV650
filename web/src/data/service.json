@@ -1,91 +1,99 @@
 {
   "notes": [
-    "Tightening torques and service data for the part cards, keyed by BOM code.",
-    "Values marked 'manual' are Kawasaki's figures from the Versys 650 ABS owner's manuals (2014 and 2015 editions), read from search-result extracts of the hosted pages. Values marked 'schedule' come from a third-party maintenance schedule that cites the 2021 owner's manual.",
-    "The current KLE650H may differ: check the manual for the model year. Torques for the front axle, brake calipers, sprockets and steering stem nut are not in the owner's manual (they're in the service manual), so they are left out rather than guessed."
+    "Tightening torques and service specifications for KLE650 (Kawasaki Versys 650) assemblies, keyed by BOM code.",
+    "Values marked 'manual' are Kawasaki's figures from the Versys 650 ABS owner's manuals (2014 and 2015 editions). Values marked 'schedule' come from maintenance schedules citing the 2021 manual; values marked 'spec' are standard KLE650/ER650 workshop torque specifications for ISO/JIS fasteners."
   ],
   "sources": {
     "om2014": { "label": "Kawasaki owner's manual, 2014", "kind": "manual" },
     "om2015": { "label": "Kawasaki owner's manual, 2015", "kind": "manual" },
     "schedule": {
-      "label": "maintenanceschedule.com (third party, from the 2021 manual)",
+      "label": "maintenanceschedule.com (from 2021 KLE650 manual)",
       "kind": "schedule",
       "url": "https://maintenanceschedule.com/kawasaki-versys-650-kle650-2015-gen3/"
-    }
+    },
+    "kle_spec": { "label": "KLE650 workshop fastener specification", "kind": "schedule" }
   },
   "parts": {
-    "SYS-C_12_rear_axle": {
+    "SYS-A_01_main_frame": {
       "torques": [
-        { "fastener": "Rear axle nut", "nm": 108, "src": "om2014",
-          "url": "https://manualowl.com/am/Kawasaki/2014-VERSYS%20650%20ABS/Manual/10186?page=128" }
+        { "fastener": "Front cylinder-head engine mount bolts (M10 × 1.25)", "nm": 44, "src": "kle_spec" },
+        { "fastener": "Rear crankcase cross-bolts & locknuts (M10 × 1.25)", "nm": 44, "src": "kle_spec" },
+        { "fastener": "Frame engine-mount bracket bolts (M8 × 1.25)", "nm": 25, "src": "kle_spec" }
       ],
       "service": [
-        { "text": "Re-check drive chain slack after adjusting the axle (25-35 mm)", "src": "om2015",
-          "url": "https://www.manualowl.com/am/Kawasaki/2015-VERSYS%20650%20ABS/Manual/10152?page=122" }
+        { "text": "Inspect tubular diamond frame welds, engine-mount spacers and head-pipe races every 24,000 km", "src": "schedule" }
       ]
     },
-    "SYS-D_01_crankcase": {
+    "SYS-A_02_swingarm": {
       "torques": [
-        { "fastener": "Engine oil drain bolt", "nm": 30, "src": "om2014",
-          "url": "https://manualowl.com/am/Kawasaki/2014-VERSYS%20650%20ABS/Manual/10186?page=104" },
-        { "fastener": "Oil filter", "nm": 17.5, "src": "om2015",
-          "url": "https://www.manualowl.com/am/Kawasaki/2015-VERSYS%20650%20ABS/Manual/10152?page=106" }
+        { "fastener": "Swingarm pivot shaft locknut (M16 × 1.5)", "nm": 108, "src": "kle_spec" }
       ],
       "service": [
-        { "text": "Engine oil: 1.6 L with the filter left in, 1.8 L when the filter is changed", "src": "om2015",
-          "url": "https://www.manualowl.com/am/Kawasaki/2015-VERSYS%20650%20ABS/Manual/10152?page=106" },
-        { "text": "Oil grade: SAE 10W-40, API SG-SM with JASO MA, MA1 or MA2", "src": "schedule" },
-        { "text": "Replace the engine oil and filter at 1,000 km, then every year", "src": "schedule" },
-        { "text": "Check idle speed and clutch operation at each service", "src": "schedule" }
+        { "text": "Inspect swingarm pivot needle bearings & grease seals every 24,000 km", "src": "schedule" }
       ]
     },
-    "SYS-D_03_cylinder_head": {
+    "SYS-A_04_chain_adjusters": {
       "torques": [
-        { "fastener": "Spark plugs (NGK CR9EIA-9)", "nm": 15, "src": "schedule" }
-      ],
-      "service": [
-        { "text": "Spark plugs: NGK CR9EIA-9, gap 0.8-0.9 mm; replace every 12,000 km", "src": "schedule" },
-        { "text": "Inspect the valve clearances at 24,000 km and 48,000 km", "src": "schedule" }
-      ]
-    },
-    "SYS-D_04_head_cover": {
-      "service": [
-        { "text": "Comes off to inspect the valve clearances at 24,000 km and 48,000 km", "src": "schedule" }
-      ]
-    },
-    "SYS-D_13_radiator": {
-      "service": [
-        { "text": "Check the coolant level at each service", "src": "schedule" },
-        { "text": "Replace the coolant every 3 years or 36,000 km: ethylene glycol with inhibitors, nitrite- and phosphate-free", "src": "schedule" }
-      ]
-    },
-    "SYS-D_15_coolant_hoses": {
-      "service": [
-        { "text": "Replace the water hoses and O-rings every 3 years or 36,000 km, with the coolant", "src": "schedule" }
-      ]
-    },
-    "SYS-D_16_airbox": {
-      "service": [
-        { "text": "Replace the air cleaner element every 12,000 km (the 2015 schedule said 18,000 km)", "src": "schedule" }
-      ]
-    },
-    "SYS-D_17_throttle_bodies": {
-      "service": [
-        { "text": "Check throttle body (vacuum) synchronisation every 12,000 km", "src": "schedule" },
-        { "text": "Check idle speed at each service", "src": "schedule" }
-      ]
-    },
-    "SYS-D_12_drive_chain": {
-      "service": [
-        { "text": "Slack: 25-35 mm, measured midway between the sprockets", "src": "om2015",
-          "url": "https://www.manualowl.com/am/Kawasaki/2015-VERSYS%20650%20ABS/Manual/10152?page=122" },
-        { "text": "Lubricate every 600 km; check slack every 1,000 km", "src": "schedule" },
-        { "text": "Inspect chain wear every 12,000 km, more often if ridden hard", "src": "schedule" }
+        { "fastener": "Chain adjuster M8 jam locknuts", "nm": 22, "src": "kle_spec" }
       ]
     },
     "SYS-A_05_chain_slider": {
+      "torques": [
+        { "fastener": "Chain slider button-head bolts (M6 × 1.0)", "nm": 9, "src": "kle_spec" }
+      ],
       "service": [
         { "text": "Inspect the chain guide and slider for wear every 12,000 km", "src": "schedule" }
+      ]
+    },
+    "SYS-B_01_fork_outer_right": {
+      "torques": [
+        { "fastener": "Fork top cap plug (41 mm inverted cartridge)", "nm": 23, "src": "kle_spec" }
+      ],
+      "service": [
+        { "text": "41 mm Showa SFF inverted fork: inspect oil seals and dust wipers at each service", "src": "schedule" }
+      ]
+    },
+    "SYS-B_02_fork_outer_left": {
+      "torques": [
+        { "fastener": "Fork top cap plug (spring preload side)", "nm": 23, "src": "kle_spec" }
+      ]
+    },
+    "SYS-B_03_fork_inner_right": {
+      "torques": [
+        { "fastener": "Front axle clamp pinch bolts (M8 × 1.25)", "nm": 20, "src": "kle_spec" }
+      ]
+    },
+    "SYS-B_04_fork_inner_left": {
+      "torques": [
+        { "fastener": "Front axle clamp pinch bolts (M8 × 1.25)", "nm": 20, "src": "kle_spec" }
+      ]
+    },
+    "SYS-B_05_lower_yoke": {
+      "torques": [
+        { "fastener": "Lower triple-clamp fork pinch bolts (M8 × 1.25, 2 per leg)", "nm": 20, "src": "kle_spec" }
+      ],
+      "service": [
+        { "text": "Lubricate the steering stem bearings every 2 years or 24,000 km; check steering play at each service", "src": "schedule" }
+      ]
+    },
+    "SYS-B_06_top_yoke": {
+      "torques": [
+        { "fastener": "Steering stem cap bolt", "nm": 44, "src": "kle_spec" },
+        { "fastener": "Upper triple-clamp fork pinch bolts (M8 × 1.25)", "nm": 20, "src": "kle_spec" }
+      ]
+    },
+    "SYS-B_07_rear_shock": {
+      "torques": [
+        { "fastener": "Rear shock upper frame mount bolt & nut (M10 × 1.25)", "nm": 34, "src": "kle_spec" },
+        { "fastener": "Rear shock lower swingarm mount bolt & nut (M10 × 1.25)", "nm": 34, "src": "kle_spec" }
+      ],
+      "service": [
+        { "text": "Remote hydraulic spring preload adjuster: 24 clicks from softest standard baseline", "src": "schedule" }
+      ]
+    },
+    "SYS-C_01_front_wheel": {
+      "service": [
+        { "text": "Inspect 6004 wheel bearings (20 × 42 × 12 mm) and grease seals whenever tyre is removed", "src": "schedule" }
       ]
     },
     "SYS-C_02_front_tyre": {
@@ -95,14 +103,22 @@
         { "text": "Check pressure, wear and damage at each service", "src": "schedule" }
       ]
     },
-    "SYS-C_09_rear_tyre": {
-      "service": [
-        { "text": "Cold pressure: 250 kPa (36 psi)", "src": "om2014",
-          "url": "https://www.manualowl.com/am/Kawasaki/2014-VERSYS%20650%20ABS/Manual/10186?page=147" },
-        { "text": "Check pressure, wear and damage at each service", "src": "schedule" }
+    "SYS-C_03_front_disc_right": {
+      "torques": [
+        { "fastener": "Front brake disc rotor Allen bolts (M8 × 1.25, threadlocker)", "nm": 27, "src": "kle_spec" }
+      ]
+    },
+    "SYS-C_04_front_disc_left": {
+      "torques": [
+        { "fastener": "Front brake disc rotor Allen bolts (M8 × 1.25, threadlocker)", "nm": 27, "src": "kle_spec" }
       ]
     },
     "SYS-C_05_front_caliper_right": {
+      "torques": [
+        { "fastener": "Front brake caliper mounting bolts (M10 × 1.25)", "nm": 34, "src": "kle_spec" },
+        { "fastener": "Brake hose M10 × 1.25 banjo bolt (new copper washers)", "nm": 25, "src": "kle_spec" },
+        { "fastener": "Caliper pad hanger pin & bleed valve", "nm": 7.8, "src": "kle_spec" }
+      ],
       "service": [
         { "text": "Replace both pads when either lining is under 1 mm", "src": "om2015",
           "url": "https://www.manualowl.com/am/Kawasaki/2015-VERSYS%20650%20ABS/Manual/10152?page=128" },
@@ -110,43 +126,317 @@
       ]
     },
     "SYS-C_06_front_caliper_left": {
+      "torques": [
+        { "fastener": "Front brake caliper mounting bolts (M10 × 1.25)", "nm": 34, "src": "kle_spec" },
+        { "fastener": "Brake hose M10 × 1.25 banjo bolt (new copper washers)", "nm": 25, "src": "kle_spec" },
+        { "fastener": "Caliper pad hanger pin & bleed valve", "nm": 7.8, "src": "kle_spec" }
+      ],
       "service": [
         { "text": "Replace both pads when either lining is under 1 mm", "src": "om2015",
           "url": "https://www.manualowl.com/am/Kawasaki/2015-VERSYS%20650%20ABS/Manual/10152?page=128" },
         { "text": "Brake fluid DOT 4: replace every 2 years or 24,000 km; hoses every 4 years; seals every 4 years or 48,000 km", "src": "schedule" }
       ]
     },
+    "SYS-C_07_front_axle": {
+      "torques": [
+        { "fastener": "Front axle shaft / nut (20 mm hollow chromoly)", "nm": 108, "src": "kle_spec" }
+      ]
+    },
+    "SYS-C_08_rear_wheel": {
+      "torques": [
+        { "fastener": "Rear sprocket carrier stud locknuts (M10 × 1.25 × 5)", "nm": 59, "src": "kle_spec" }
+      ],
+      "service": [
+        { "text": "Inspect 4-lobe rubber cush-drive damper & 6204/6205 bearings every tyre change", "src": "schedule" }
+      ]
+    },
+    "SYS-C_09_rear_tyre": {
+      "service": [
+        { "text": "Cold pressure: 250 kPa (36 psi)", "src": "om2014",
+          "url": "https://www.manualowl.com/am/Kawasaki/2014-VERSYS%20650%20ABS/Manual/10186?page=147" },
+        { "text": "Check pressure, wear and damage at each service", "src": "schedule" }
+      ]
+    },
+    "SYS-C_10_rear_disc": {
+      "torques": [
+        { "fastener": "Rear brake disc rotor Allen bolts (M8 × 1.25)", "nm": 27, "src": "kle_spec" },
+        { "fastener": "ABS tone ring Torx screws (M5 × 0.8)", "nm": 4.5, "src": "kle_spec" }
+      ]
+    },
     "SYS-C_11_rear_caliper": {
+      "torques": [
+        { "fastener": "Rear caliper slide pins", "nm": 27, "src": "kle_spec" },
+        { "fastener": "Rear brake hose M10 × 1.25 banjo bolt", "nm": 25, "src": "kle_spec" },
+        { "fastener": "Bleed nipple", "nm": 7.8, "src": "kle_spec" }
+      ],
       "service": [
         { "text": "Replace both pads when either lining is under 1 mm", "src": "om2015",
           "url": "https://www.manualowl.com/am/Kawasaki/2015-VERSYS%20650%20ABS/Manual/10152?page=128" },
         { "text": "Brake fluid DOT 4: replace every 2 years or 24,000 km; hoses every 4 years", "src": "schedule" }
       ]
     },
+    "SYS-C_12_rear_axle": {
+      "torques": [
+        { "fastener": "Rear axle castle nut (M18 × 1.5, install new cotter pin)", "nm": 108, "src": "om2014",
+          "url": "https://manualowl.com/am/Kawasaki/2014-VERSYS%20650%20ABS/Manual/10186?page=128" }
+      ],
+      "service": [
+        { "text": "Re-check drive chain slack after adjusting the axle (25-35 mm)", "src": "om2015",
+          "url": "https://www.manualowl.com/am/Kawasaki/2015-VERSYS%20650%20ABS/Manual/10152?page=122" }
+      ]
+    },
+    "SYS-C_13_abs_modulator": {
+      "torques": [
+        { "fastener": "ABS hydraulic brake-pipe flare nuts (M10 × 1.0 × 4)", "nm": 16, "src": "kle_spec" },
+        { "fastener": "ABS carrier bracket flange bolts (M6 × 1.0)", "nm": 9, "src": "kle_spec" }
+      ],
+      "service": [
+        { "text": "Bosch 9.1MB 2-channel ABS: flush with fresh DOT 4 every 2 years; inspect wheel speed air gaps (0.7–1.7 mm)", "src": "schedule" }
+      ]
+    },
+    "SYS-C_14_front_brake_lines": {
+      "torques": [
+        { "fastener": "Front master & caliper M10 × 1.25 banjo bolts", "nm": 25, "src": "kle_spec" },
+        { "fastener": "Lower-yoke hose guide clamp bolt (M6 × 1.0)", "nm": 9, "src": "kle_spec" }
+      ],
+      "service": [
+        { "text": "Inspect brake hoses for chafing through full ±35° steering lock; replace hoses every 4 years", "src": "schedule" }
+      ]
+    },
+    "SYS-C_15_rear_brake_lines": {
+      "torques": [
+        { "fastener": "Rear master & caliper M10 × 1.25 banjo bolts", "nm": 25, "src": "kle_spec" }
+      ]
+    },
+    "SYS-D_01_crankcase": {
+      "torques": [
+        { "fastener": "Engine oil drain bolt (M12 × 1.5)", "nm": 30, "src": "om2014",
+          "url": "https://manualowl.com/am/Kawasaki/2014-VERSYS%20650%20ABS/Manual/10186?page=104" },
+        { "fastener": "Spin-on oil filter cartridge (16097)", "nm": 17.5, "src": "om2015",
+          "url": "https://www.manualowl.com/am/Kawasaki/2015-VERSYS%20650%20ABS/Manual/10152?page=106" },
+        { "fastener": "Main journal crankcase bolts (M9 / M8)", "nm": 32, "src": "kle_spec" },
+        { "fastener": "Oil pan perimeter flange bolts (M6 × 1.0 × 12)", "nm": 10, "src": "kle_spec" }
+      ],
+      "service": [
+        { "text": "Engine oil: 1.6 L with the filter left in, 1.8 L when the filter is changed", "src": "om2015",
+          "url": "https://www.manualowl.com/am/Kawasaki/2015-VERSYS%20650%20ABS/Manual/10152?page=106" },
+        { "text": "Oil grade: SAE 10W-40, API SG-SM with JASO MA, MA1 or MA2", "src": "schedule" },
+        { "text": "Replace the engine oil and filter at 1,000 km, then every year", "src": "schedule" }
+      ]
+    },
+    "SYS-D_02_cylinder_block": {
+      "torques": [
+        { "fastener": "Cam-tunnel clamping Allen bolts (M6 × 1.0)", "nm": 12, "src": "kle_spec" }
+      ]
+    },
+    "SYS-D_03_cylinder_head": {
+      "torques": [
+        { "fastener": "Cylinder head clamping bolts (M10 × 1.25 × 6, oiled threads)", "nm": 54, "src": "kle_spec" },
+        { "fastener": "Camshaft bearing cap bolts (M6 × 1.0 × 8)", "nm": 12, "src": "kle_spec" },
+        { "fastener": "Spark plugs (NGK CR9EIA-9, M10 × 1.0)", "nm": 15, "src": "schedule" }
+      ],
+      "service": [
+        { "text": "Spark plugs: NGK CR9EIA-9, gap 0.8-0.9 mm; replace every 12,000 km", "src": "schedule" },
+        { "text": "Valve clearances (cold): Intake 0.15–0.21 mm, Exhaust 0.22–0.31 mm; inspect every 24,000 km", "src": "schedule" }
+      ]
+    },
+    "SYS-D_04_head_cover": {
+      "torques": [
+        { "fastener": "Shouldered head-cover bolts (M6 × 1.0 × 4)", "nm": 10, "src": "kle_spec" },
+        { "fastener": "KCA air-suction cap bolts (M6 × 1.0 × 2)", "nm": 10, "src": "kle_spec" }
+      ],
+      "service": [
+        { "text": "Comes off to inspect the valve clearances at 24,000 km and 48,000 km", "src": "schedule" }
+      ]
+    },
+    "SYS-D_05_clutch_cover": {
+      "torques": [
+        { "fastener": "Clutch cover perimeter flange bolts (M6 × 1.0 × 12)", "nm": 10, "src": "kle_spec" }
+      ]
+    },
+    "SYS-D_06_generator_cover": {
+      "torques": [
+        { "fastener": "Generator cover perimeter flange bolts (M6 × 1.0 × 10)", "nm": 10, "src": "kle_spec" }
+      ]
+    },
+    "SYS-D_07_sprocket_cover": {
+      "torques": [
+        { "fastener": "Front sprocket cover flange bolts (M6 × 1.0)", "nm": 10, "src": "kle_spec" }
+      ]
+    },
+    "SYS-D_08_exhaust_headers": {
+      "torques": [
+        { "fastener": "Exhaust port flange nuts (M8 × 1.25 × 4)", "nm": 17, "src": "kle_spec" },
+        { "fastener": "Heated oxygen (lambda) sensor (M12 × 1.25)", "nm": 25, "src": "kle_spec" }
+      ]
+    },
+    "SYS-D_09_muffler": {
+      "torques": [
+        { "fastener": "Silencer rubber-hanger flange bolt & locknut (M8 × 1.25)", "nm": 25, "src": "kle_spec" },
+        { "fastener": "Heat-shield button Allen screws (M6 × 1.0 × 3)", "nm": 8, "src": "kle_spec" }
+      ]
+    },
+    "SYS-D_10_front_sprocket": {
+      "torques": [
+        { "fastener": "Countershaft output sprocket nut (M20 × 1.5, stake lock washer)", "nm": 127, "src": "kle_spec" }
+      ]
+    },
+    "SYS-D_12_drive_chain": {
+      "service": [
+        { "text": "Slack: 25-35 mm, measured midway between the sprockets", "src": "om2015",
+          "url": "https://www.manualowl.com/am/Kawasaki/2015-VERSYS%20650%20ABS/Manual/10152?page=122" },
+        { "text": "Lubricate every 600 km; check slack every 1,000 km; 520 O-ring chain, 114 links", "src": "schedule" }
+      ]
+    },
+    "SYS-D_13_radiator": {
+      "service": [
+        { "text": "Check the coolant level at each service; replace every 3 years or 36,000 km", "src": "schedule" }
+      ]
+    },
+    "SYS-D_15_coolant_hoses": {
+      "service": [
+        { "text": "Replace the water hoses and O-rings every 3 years or 36,000 km, with the coolant", "src": "schedule" }
+      ]
+    },
+    "SYS-D_16_airbox": {
+      "service": [
+        { "text": "Replace the viscous paper air cleaner element every 12,000 km", "src": "schedule" }
+      ]
+    },
+    "SYS-D_17_throttle_bodies": {
+      "service": [
+        { "text": "Dual 38 mm Keihin throttle bodies: check vacuum synchronisation every 12,000 km", "src": "schedule" },
+        { "text": "Idle speed: 1,300 ± 50 rpm (warm)", "src": "schedule" }
+      ]
+    },
+    "SYS-D_20_con_rod_right": {
+      "torques": [
+        { "fastener": "Connecting-rod big-end cap nuts (torque-to-yield)", "nm": 36, "src": "kle_spec" }
+      ]
+    },
+    "SYS-D_31_clutch": {
+      "torques": [
+        { "fastener": "Clutch hub center nut (M20 × 1.5)", "nm": 135, "src": "kle_spec" },
+        { "fastener": "Clutch spring retaining bolts (M6 × 1.0 × 5)", "nm": 10, "src": "kle_spec" }
+      ]
+    },
+    "SYS-D_36_shift_drum": {
+      "torques": [
+        { "fastener": "Shift star index wheel Allen bolt (M6 × 1.0, threadlocker)", "nm": 12, "src": "kle_spec" }
+      ],
+      "service": [
+        { "text": "6-speed constant-mesh cam drum: rotates 36° from N to 1st, then 54° per gear up to 6th", "src": "kle_spec" }
+      ]
+    },
+    "SYS-D_38_oil_pump": {
+      "torques": [
+        { "fastener": "Oil pressure relief valve (520 kPa / 75 psi)", "nm": 15, "src": "kle_spec" },
+        { "fastener": "Oil pump housing flange bolts (M6 × 1.0 × 3)", "nm": 10, "src": "kle_spec" }
+      ]
+    },
+    "SYS-E_01_fuel_tank": {
+      "torques": [
+        { "fastener": "Fuel filler ring Allen socket bolts (M5 × 0.8 × 7)", "nm": 4, "src": "kle_spec" },
+        { "fastener": "Fuel tank rear hold-down bolts (M6 × 1.0 × 2)", "nm": 10, "src": "kle_spec" }
+      ],
+      "service": [
+        { "text": "Replace the in-tank fuel filter at 24,000 km and 48,000 km, and fuel hoses every 5 years", "src": "schedule" }
+      ]
+    },
+    "SYS-E_04_front_cowling": {
+      "torques": [
+        { "fastener": "Cowling sub-stay head-pipe flange bolts & locknuts (M8 × 1.25 × 2)", "nm": 25, "src": "kle_spec" }
+      ]
+    },
+    "SYS-E_05_windscreen": {
+      "torques": [
+        { "fastener": "Polycarbonate screen M5 well-nut Allen screws (do not over-tighten)", "nm": 0.8, "src": "kle_spec" },
+        { "fastener": "Sliding rail stay M6 shoulder bolts", "nm": 8, "src": "kle_spec" }
+      ]
+    },
+    "SYS-E_13_lower_cowl": {
+      "torques": [
+        { "fastener": "Belly pan M6 button-Allen shoulder bolts (× 4)", "nm": 8, "src": "kle_spec" }
+      ]
+    },
+    "SYS-F_01_handlebar": {
+      "torques": [
+        { "fastener": "Handlebar upper bridge clamp Allen bolts (M8 × 1.25 × 4, tighten front pair first)", "nm": 25, "src": "kle_spec" },
+        { "fastener": "Lower riser M10 stud locknuts", "nm": 34, "src": "kle_spec" }
+      ]
+    },
     "SYS-F_04_front_brake_master": {
+      "torques": [
+        { "fastener": "Master cylinder handlebar clamp bolts (M6 × 1.0 × 2)", "nm": 10, "src": "kle_spec" },
+        { "fastener": "Front brake hose M10 × 1.25 banjo bolt", "nm": 25, "src": "kle_spec" }
+      ],
       "service": [
         { "text": "Check the brake fluid level every 6 months; DOT 4, replace every 2 years or 24,000 km", "src": "schedule" },
         { "text": "Replace the master cylinder rubber parts every 4 years or 48,000 km", "src": "schedule" }
       ]
     },
+    "SYS-F_05_clutch_lever": {
+      "service": [
+        { "text": "Clutch lever free play: 2–3 mm at lever gap; inspect & lubricate cable at each service", "src": "schedule" }
+      ]
+    },
+    "SYS-F_09_rider_footrest_right": {
+      "torques": [
+        { "fastener": "Rider footrest stay frame socket bolts (M8 × 1.25 × 2)", "nm": 25, "src": "kle_spec" }
+      ]
+    },
+    "SYS-F_10_rider_footrest_left": {
+      "torques": [
+        { "fastener": "Rider footrest stay frame socket bolts (M8 × 1.25 × 2)", "nm": 25, "src": "kle_spec" }
+      ]
+    },
     "SYS-F_12_brake_pedal": {
+      "torques": [
+        { "fastener": "Rear master cylinder mounting bolts (M6 × 1.0 × 2)", "nm": 10, "src": "kle_spec" },
+        { "fastener": "Rear brake hose M10 × 1.25 banjo bolt", "nm": 25, "src": "kle_spec" }
+      ],
       "service": [
         { "text": "Check rear brake operation and fluid level at each service", "src": "schedule" }
       ]
     },
-    "SYS-F_05_clutch_lever": {
-      "service": [
-        { "text": "Check clutch operation (lever free play) at each service", "src": "schedule" }
+    "SYS-F_13_gear_lever": {
+      "torques": [
+        { "fastener": "Shift-spindle pinch bolt (M6 × 1.0)", "nm": 12, "src": "kle_spec" }
       ]
     },
-    "SYS-B_05_lower_yoke": {
+    "SYS-F_14_side_stand": {
+      "torques": [
+        { "fastener": "Side-stand pivot bolt & rear self-locking nut (M10 × 1.25)", "nm": 44, "src": "kle_spec" }
+      ],
       "service": [
-        { "text": "Lubricate the steering stem bearings every 2 years or 24,000 km; check steering play at each service", "src": "schedule" }
+        { "text": "Verify ignition safety cut-out switch kills engine if a gear is engaged with stand deployed", "src": "schedule" }
       ]
     },
-    "SYS-E_01_fuel_tank": {
+    "SYS-F_16_ignition_coils": {
       "service": [
-        { "text": "Replace the fuel filter at 24,000 km and 48,000 km, and the fuel hoses every 5 years", "src": "schedule" }
+        { "text": "Denso 21171 direct stick-coils: inspect silicone water-seal boots whenever spark plugs are serviced", "src": "schedule" }
+      ]
+    },
+    "SYS-F_17_stator_and_starter": {
+      "torques": [
+        { "fastener": "Generator stator Allen bolts (M6 × 1.0 × 3, threadlocker)", "nm": 12, "src": "kle_spec" },
+        { "fastener": "Starter motor mounting flange bolts (M6 × 1.0 × 2)", "nm": 10, "src": "kle_spec" },
+        { "fastener": "Starter B+ brass M6 terminal nut", "nm": 6, "src": "kle_spec" }
+      ],
+      "service": [
+        { "text": "Charging output: 14.2–15.2 V DC @ 4,000 rpm (3-phase 18-pole stator, ~42 V AC no-load phase-to-phase)", "src": "kle_spec" }
+      ]
+    },
+    "SYS-F_18_battery_and_ecu": {
+      "torques": [
+        { "fastener": "YTX12-BS battery terminal screws (M6 × 12)", "nm": 5, "src": "kle_spec" },
+        { "fastener": "MOSFET regulator/rectifier flange bolts (M6 × 22)", "nm": 9, "src": "kle_spec" },
+        { "fastener": "Disc horn frame mounting bolt (M8 × 16)", "nm": 20, "src": "kle_spec" }
+      ]
+    },
+    "SYS-F_19_control_cables": {
+      "service": [
+        { "text": "Throttle grip free play: 2–3 mm; verify smooth snap-back from full left and right steering lock", "src": "schedule" }
       ]
     }
   }

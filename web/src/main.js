@@ -16,10 +16,11 @@ const FASTENER_RE = /\b(bolt|screw|nut|washer|stud|pin|circlip|clip|stopper_ring
 const SEAL_BEARING_RE = /\b(bearing|seal|o_ring|o-ring|gasket|bush|boot)\b/i;
 
 const LABELS = {
-  spec: 'Spec', materials_list: 'Materials', size_mm: 'Size (W × H × L)', material: 'Material',
-  components: 'Components', travel_mm: 'Travel (mm)', bore_mm: 'Bore (mm)', stroke_mm: 'Stroke (mm)',
-  teeth: 'Teeth', ratios: 'Gear pairs', length_mm: 'Length (mm)', outer_diameter_mm: 'Outer diameter (mm)',
-  capacity_l: 'Capacity (L)', seat_height_mm: 'Seat height (mm)', torque_note: 'Torque note', note: 'Note',
+  spec: 'Spec', torque_nm: 'Tightening torque (N·m)', materials_list: 'Materials', size_mm: 'Size (W × H × L)',
+  material: 'Material', components: 'Components', travel_mm: 'Travel (mm)', bore_mm: 'Bore (mm)',
+  stroke_mm: 'Stroke (mm)', teeth: 'Teeth', ratios: 'Gear pairs', length_mm: 'Length (mm)',
+  outer_diameter_mm: 'Outer diameter (mm)', capacity_l: 'Capacity (L)', seat_height_mm: 'Seat height (mm)',
+  torque_note: 'Torque note', note: 'Note',
 };
 const HIDDEN = new Set([
   'bom_code', 'system', 'title', 'explode_dir', 'explode_dist', 'assumed', 'name', 'pivot_gltf',
@@ -29,7 +30,7 @@ const HIDDEN = new Set([
 
 const MODEL_URL = `./models/kv650.glb?v=${import.meta.env.DEV ? Date.now() : __MODEL_VERSION__}`;
 
-const viewer = new Viewer(document.getElementById('viewport'));
+const viewer = new Viewer(document.getElementById('viewport'), SERVICE);
 if (import.meta.env.DEV) window.kv650 = viewer;
 
 const status = document.getElementById('status');
@@ -39,9 +40,22 @@ const card = document.getElementById('card');
 const search = document.getElementById('search');
 const explodeInput = document.getElementById('explode');
 const explodeModeSelect = document.getElementById('explode-mode');
+const playTeardownBtn = document.getElementById('play-teardown');
+const teardownStageEl = document.getElementById('teardown-stage');
 const modeSelect = document.getElementById('mode');
 const bodyworkSelect = document.getElementById('bodywork');
 const cutawayInput = document.getElementById('cutaway');
+const projPerspBtn = document.getElementById('proj-persp');
+const projOrthoBtn = document.getElementById('proj-ortho');
+const measureBtn = document.getElementById('measure-btn');
+const calloutsBtn = document.getElementById('callouts-btn');
+const caliperHud = document.getElementById('caliper-hud');
+const caliperDist = document.getElementById('caliper-dist');
+const caliperDelta = document.getElementById('caliper-delta');
+const sectionAxisSelect = document.getElementById('section-axis');
+const sectionPosInput = document.getElementById('section-pos');
+const sectionMmEl = document.getElementById('section-mm');
+const sectionFlipBtn = document.getElementById('section-flip');
 
 let activeFilter = 'all';
 let allExpanded = false;
@@ -62,13 +76,102 @@ for (const b of zoomButtons) {
   b.addEventListener('click', () => viewer.zoomTo(Number(b.dataset.zoom)));
 }
 
+function updateTeardownUi(t) {
+  explodeInput.value = String(Number(t).toFixed(2));
+  const stage = viewer.teardownStageLabel();
+  teardownStageEl.textContent = stage;
+  teardownStageEl.hidden = t < 0.01;
+  playTeardownBtn.setAttribute('aria-pressed', String(viewer.teardownPlaying));
+  playTeardownBtn.textContent = viewer.teardownPlaying ? '⏸ Pause' : (t >= 0.98 ? '◀ Reassemble' : '▶ Teardown');
+}
+
 explodeInput.addEventListener('input', (e) => {
+  viewer.teardownPlaying = false;
   viewer.setExplode(Number(e.target.value));
   syncHash();
 });
+viewer.on('explode', (t) => updateTeardownUi(t));
+
+playTeardownBtn.addEventListener('click', () => {
+  if (explodeModeSelect.value === 'all' && !viewer.selected) {
+    explodeModeSelect.value = 'deep';
+    viewer.setExplodeMode('deep');
+  }
+  viewer.toggleTeardownPlay();
+  updateTeardownUi(viewer.explodeT || 0);
+});
+
 explodeModeSelect.addEventListener('change', (e) => {
   viewer.setExplodeMode(e.target.value);
   syncHash();
+});
+
+// CAD Projection (Persp / Ortho), 3D Vernier Caliper, Callouts & X/Y/Z Section Slicer.
+function applyProjection(mode) {
+  viewer.setProjection(mode);
+  projPerspBtn.setAttribute('aria-pressed', String(mode !== 'ortho'));
+  projOrthoBtn.setAttribute('aria-pressed', String(mode === 'ortho'));
+  syncHash();
+}
+projPerspBtn.addEventListener('click', () => applyProjection('persp'));
+projOrthoBtn.addEventListener('click', () => applyProjection('ortho'));
+
+function toggleMeasure(force) {
+  const next = typeof force === 'boolean' ? force : !viewer.cad.measureActive;
+  viewer.cad.setMeasureActive(next);
+  measureBtn.setAttribute('aria-pressed', String(next));
+}
+measureBtn.addEventListener('click', () => toggleMeasure());
+document.getElementById('caliper-clear').addEventListener('click', () => viewer.cad.clearMeasurement());
+
+viewer.cad.onMeasureChange = (m) => {
+  caliperHud.hidden = !m.active && m.count === 0;
+  if (m.count === 0) {
+    caliperDist.textContent = 'Measure mode';
+    caliperDelta.textContent = 'Click Point A on any visible or sectioned 3D surface';
+  } else if (m.count === 1) {
+    caliperDist.textContent = `A · ${m.a.code || 'Point A'}`;
+    caliperDelta.textContent = 'Click Point B to measure exact 3D distance in mm';
+  } else {
+    const fmt = (v) => (Math.abs(v) < 100 ? v.toFixed(2) : v.toFixed(1));
+    caliperDist.textContent = `${fmt(m.distMm)} mm`;
+    caliperDelta.textContent = `ΔX ${fmt(m.dxMm)} · ΔH ${fmt(m.dyMm)} · ΔL ${fmt(m.dzMm)} mm (${m.a.code || 'A'} → ${m.b.code || 'B'})`;
+  }
+};
+
+function toggleCallouts(force) {
+  const next = typeof force === 'boolean' ? force : !viewer.cad.calloutsEnabled;
+  viewer.cad.setCallouts(next);
+  calloutsBtn.setAttribute('aria-pressed', String(next));
+  syncHash();
+}
+calloutsBtn.addEventListener('click', () => toggleCallouts());
+
+function updateSectionUi(axis, resetOffset = false) {
+  const on = axis !== 'off';
+  sectionPosInput.hidden = !on;
+  sectionMmEl.hidden = !on;
+  sectionFlipBtn.hidden = !on;
+  if (!on) {
+    viewer.cad.setSection('off');
+    syncHash();
+    return;
+  }
+  const b = viewer.cad.sectionBounds(axis);
+  sectionPosInput.min = String(b.min);
+  sectionPosInput.max = String(b.max);
+  if (resetOffset) sectionPosInput.value = String(b.def);
+  const val = Number(sectionPosInput.value);
+  sectionMmEl.textContent = `${val >= 0 ? '+' : ''}${Math.round(val * 1000)} mm`;
+  viewer.cad.setSection(axis, val, viewer.cad.sectionFlip);
+  syncHash();
+}
+sectionAxisSelect.addEventListener('change', (e) => updateSectionUi(e.target.value, true));
+sectionPosInput.addEventListener('input', () => updateSectionUi(sectionAxisSelect.value, false));
+sectionFlipBtn.addEventListener('click', () => {
+  viewer.cad.sectionFlip = !viewer.cad.sectionFlip;
+  sectionFlipBtn.setAttribute('aria-pressed', String(viewer.cad.sectionFlip));
+  updateSectionUi(sectionAxisSelect.value, false);
 });
 cutawayInput.addEventListener('change', (e) => {
   viewer.setCutaway(e.target.checked);
@@ -104,11 +207,16 @@ function explodeSelectedAssembly() {
 
 window.addEventListener('keydown', (e) => {
   if (e.target.closest('input, select, textarea')) return;
-  if (e.key === 'Escape') viewer.select(null);
-  else if (e.key === 'f' || e.key === 'F') viewer.frameSelected();
+  if (e.key === 'Escape') {
+    if (viewer.cad.measureActive) toggleMeasure(false);
+    else viewer.select(null);
+  } else if (e.key === 'f' || e.key === 'F') viewer.frameSelected();
   else if (e.key === 'z' || e.key === 'Z') viewer.zoomTo(100);
   else if (e.key === 'e' || e.key === 'E') explodeSelectedAssembly();
   else if (e.key === 'i' || e.key === 'I') viewer.setIsolate(!viewer.isolated);
+  else if (e.key === 'o' || e.key === 'O') applyProjection(viewer.isOrtho ? 'persp' : 'ortho');
+  else if (e.key === 'm' || e.key === 'M') toggleMeasure();
+  else if (e.key === 'c' || e.key === 'C') toggleCallouts();
   else if (e.key === 'b' || e.key === 'B') {
     const order = ['shown', 'ghosted', 'hidden'];
     const next = order[(order.indexOf(bodyworkSelect.value) + 1) % order.length];
@@ -158,6 +266,17 @@ bind('front', (v) => { viewer.rig.state.front = v / 1000; });
 bind('rear', (v) => { viewer.rig.state.rear = v / 1000; });
 bind('steer', (v) => { viewer.rig.state.steer = v; });
 document.getElementById('slowmo').addEventListener('change', (e) => viewer.rig && (viewer.rig.state.timeScale = Number(e.target.value)));
+document.getElementById('windscreen').addEventListener('change', (e) => {
+  if (viewer.rig) viewer.rig.state.windscreen = Number(e.target.value);
+});
+const standBtn = document.getElementById('sidestand');
+standBtn.addEventListener('click', () => {
+  if (!viewer.rig) return;
+  const next = viewer.rig.state.sideStand ? 0 : 1;
+  viewer.rig.state.sideStand = next;
+  standBtn.setAttribute('aria-pressed', String(!!next));
+  standBtn.textContent = next ? 'Stand: Down' : 'Stand: Up';
+});
 
 const rpmOut = document.getElementById('rpm-out');
 const gearOut = document.getElementById('gear-out');
@@ -262,7 +381,7 @@ function showCard(x) {
       ${hasAsm ? '<button type="button" data-act="explode-asm">Explode asm</button>' : ''}
       <button type="button" data-act="isolate" aria-pressed="${viewer.isolated ? 'true' : 'false'}">Isolate 360°</button>
     </div>
-    <div class="keys">Esc clears · F frames · Z 100× · E explodes asm · I isolates · B bodywork</div>`;
+    <div class="keys">Esc clears · F frame · Z 100× · E explode · I isolate · O ortho · M measure · C callouts</div>`;
   card.querySelector('.close').addEventListener('click', () => viewer.select(null));
   card.querySelector('.crumb')?.addEventListener('click', (e) => {
     e.preventDefault();
@@ -435,6 +554,11 @@ function syncHash() {
   if (modeSelect.value !== 'solid') q.set('mode', modeSelect.value);
   if (bodyworkSelect.value !== 'shown') q.set('bw', bodyworkSelect.value);
   if (cutawayInput.checked) q.set('cut', '1');
+  if (viewer.isOrtho) q.set('proj', 'ortho');
+  if (viewer.cad.calloutsEnabled) q.set('cal', '1');
+  if (sectionAxisSelect.value !== 'off') {
+    q.set('sec', `${sectionAxisSelect.value}:${Number(sectionPosInput.value).toFixed(3)}:${viewer.cad.sectionFlip ? 1 : 0}`);
+  }
   const s = q.toString();
   history.replaceState(null, '', s ? `#${s}` : location.pathname + location.search);
 }
@@ -453,6 +577,21 @@ function restoreHash() {
   if (q.get('cut') === '1') {
     cutawayInput.checked = true;
     viewer.setCutaway(true);
+  }
+  if (q.get('proj') === 'ortho') applyProjection('ortho');
+  if (q.get('cal') === '1') toggleCallouts(true);
+  if (q.get('sec')) {
+    const [ax, offStr, flStr] = q.get('sec').split(':');
+    if (['x', 'y', 'z'].includes(ax)) {
+      sectionAxisSelect.value = ax;
+      viewer.cad.sectionFlip = flStr === '1';
+      sectionFlipBtn.setAttribute('aria-pressed', String(viewer.cad.sectionFlip));
+      updateSectionUi(ax, true);
+      if (offStr !== undefined && !Number.isNaN(Number(offStr))) {
+        sectionPosInput.value = String(Number(offStr));
+        updateSectionUi(ax, false);
+      }
+    }
   }
   if (q.get('em')) {
     explodeModeSelect.value = q.get('em');

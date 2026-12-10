@@ -74,8 +74,9 @@ def _tyre_section(width, height, rim_half_width, bead_r):
         (-hw, bead_r + height * 0.56),
         (-hw * 0.96, bead_r + height * 0.70),
     ]
-    tread = [(a, crown(a)) for a in (-a_edge, -0.6 * hw, -0.3 * hw, 0.0,
-                                      0.3 * hw, 0.6 * hw, a_edge)]
+    tread = [(a, crown(a)) for a in (-a_edge, -0.75 * hw, -0.58 * hw, -0.40 * hw, -0.22 * hw,
+                                      -0.08 * hw, 0.0, 0.08 * hw, 0.22 * hw, 0.40 * hw,
+                                      0.58 * hw, 0.75 * hw, a_edge)]
     right = [(-a, r) for a, r in reversed(left)]
     outer = geom.catmull_rom(left + tread + right, samples=5)
 
@@ -100,20 +101,57 @@ def _tyre_section(width, height, rim_half_width, bead_r):
     return [(r, a) for a, r in loop]
 
 
+def _carve_tyre_tread(obj, width, height, bead_r):
+    """Analytically sculpt 3D staggered sport-touring chevron water-evacuation grooves
+    into the outer crown without altering the centreline contact radius or inner liner."""
+    hw = width / 2.0
+    r_threshold = bead_r + height * 0.70
+    pitches = 16
+    for v in obj.data.vertices:
+        a = v.co.x
+        r = math.hypot(v.co.y, v.co.z)
+        if r < r_threshold:
+            continue
+        ax = abs(a) / max(hw, 1e-6)
+        if ax < 0.065 or ax > 0.84:
+            continue
+        theta = math.atan2(v.co.z, v.co.y)
+        phase = 0.0 if a >= 0.0 else 0.5
+        # Swept-back sport-touring chevron groove + shorter mid-shoulder secondary sipe.
+        u = ((theta - 0.36 * (ax ** 1.25)) * pitches / (2.0 * math.pi) + phase) % 1.0
+        d_main = abs(u - 0.50)
+        d_sipe = min(u, 1.0 - u)
+        indent = 0.0
+        if d_main < 0.085:
+            profile = 0.5 * (1.0 + math.cos(math.pi * d_main / 0.085))
+            span = math.sin(math.pi * min(1.0, max(0.0, (ax - 0.065) / 0.765)))
+            indent = max(indent, 0.0040 * profile * (span ** 0.65))
+        if 0.30 < ax < 0.80 and d_sipe < 0.058:
+            profile2 = 0.5 * (1.0 + math.cos(math.pi * d_sipe / 0.058))
+            span2 = math.sin(math.pi * (ax - 0.30) / 0.50)
+            indent = max(indent, 0.0028 * profile2 * (span2 ** 0.7))
+        if indent > 0.0:
+            scale = (r - indent) / r
+            v.co.y *= scale
+            v.co.z *= scale
+    obj.data.update()
+
+
 def _tyre(end):
     width, height, bead_r, outer_r = refs.FRONT_TYRE if end == "front" else refs.REAR_TYRE
     rim_hw = FRONT_RIM_HALF_WIDTH if end == "front" else REAR_RIM_HALF_WIDTH
     centre = refs.FRONT_AXLE if end == "front" else refs.REAR_AXLE
     size = refs.DATA["chassis"][f"{end}_tyre"]
     tyre = geom.revolve(f"{end}_tyre", _tyre_section(width, height, rim_hw, bead_r),
-                        segments=144, axis="X", closed_profile=True)
+                        segments=240, axis="X", closed_profile=True)
+    _carve_tyre_tread(tyre, width, height, bead_r)
     geom.transform(tyre, location=centre)
-    geom.smooth(tyre, 60)
+    geom.smooth(tyre, 46)
     parts.register(
         tyre, SYSTEM, 2 if end == "front" else 9, f"{end}_tyre", f"{end.title()} tyre",
         materials.get("tyre_rubber"), pivot=centre, explode_dir=(0, 0, 1), explode_dist=0.42,
         spec=size, outer_diameter_mm=round(outer_r * 2000, 1),
-        note="Tread pattern to be added as a normal map in phase 3",
+        note="3D sculpted staggered sport-touring chevron water-evacuation tread grooves + micro-normal finish",
     )
 
 
@@ -163,19 +201,31 @@ def _hub_section(end):
 
 
 def _spoke(name, theta, r_hub, r_rim):
-    """Tapered spoke with chamfered corners, along the radial direction theta."""
+    """Tapered die-cast I-beam spoke with recessed flank lightening pockets along radial theta."""
     radial = Vector((0.0, math.cos(theta), math.sin(theta)))
     tangent = Vector((0.0, -math.sin(theta), math.cos(theta)))
     axial = Vector((1.0, 0.0, 0.0))
-    stations = [(r_hub, 0.030, 0.036), (r_hub + 0.035, 0.022, 0.027),
-                (r_rim - 0.03, 0.0175, 0.021), (r_rim, 0.019, 0.022)]
+    stations = [
+        (r_hub, 0.030, 0.036, 0.02),
+        (r_hub + 0.024, 0.024, 0.030, 0.42),
+        (r_hub + 0.060, 0.020, 0.025, 0.46),
+        (r_rim - 0.036, 0.0175, 0.021, 0.42),
+        (r_rim - 0.014, 0.0185, 0.0215, 0.14),
+        (r_rim, 0.0195, 0.022, 0.02),
+    ]
     sections = []
-    for r, w, d in stations:
-        c = 0.3   # chamfer as a fraction of the half size
+    for r, w, d, pocket in stations:
+        c = 0.26
         hw, hd = w / 2, d / 2
-        octagon = [(hw, hd * (1 - c)), (hw * (1 - c), hd), (-hw * (1 - c), hd), (-hw, hd * (1 - c)),
-                   (-hw, -hd * (1 - c)), (-hw * (1 - c), -hd), (hw * (1 - c), -hd), (hw, -hd * (1 - c))]
-        sections.append([tuple(radial * r + tangent * t + axial * a) for t, a in octagon])
+        web = hd * (1.0 - pocket)
+        profile = [
+            (hw, -hd * (1 - c)), (hw, hd * (1 - c)), (hw * (1 - c), hd),
+            (hw * 0.54, hd), (hw * 0.36, web), (-hw * 0.36, web), (-hw * 0.54, hd),
+            (-hw * (1 - c), hd), (-hw, hd * (1 - c)), (-hw, -hd * (1 - c)), (-hw * (1 - c), -hd),
+            (-hw * 0.54, -hd), (-hw * 0.36, -web), (hw * 0.36, -web), (hw * 0.54, -hd),
+            (hw * (1 - c), -hd),
+        ]
+        sections.append([tuple(radial * r + tangent * t + axial * a) for t, a in profile])
     return geom.loft(name, sections)
 
 

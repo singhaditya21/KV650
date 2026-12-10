@@ -36,10 +36,35 @@ const REAR_UNSPRUNG = ['SYS-A_02_swingarm', 'SYS-A_04_chain_adjusters', 'SYS-A_0
   'SYS-C_09_rear_tyre', 'SYS-C_10_rear_disc', 'SYS-C_11_rear_caliper', 'SYS-C_12_rear_axle', 'SYS-D_11_rear_sprocket'];
 const REAR_SPINS = ['SYS-C_08_rear_wheel', 'SYS-C_09_rear_tyre', 'SYS-C_10_rear_disc', 'SYS-D_11_rear_sprocket'];
 
+// 6-speed shift cam drum target index angles (deg) & fork axial throws (metres along +X) for gears [N, 1..6].
+const DRUM_ANGLES_DEG = [0, 36, 90, 144, 198, 252, 306];
+const FORK_THROWS_M = {
+  'SYS-D_37-03_mainshaft_fork_3_4': [0, 0, 0, -0.0052, 0.0052, 0, 0],
+  'SYS-D_37-04_counter_fork_5': [0, 0.0055, 0, 0, 0, -0.0055, 0],
+  'SYS-D_37-05_counter_fork_6': [0, 0, -0.0055, 0, 0, 0, 0.0055],
+};
+const WINDSCREEN_AXIS = new THREE.Vector3(0, 0.878, -0.478).normalize();
+const WINDSCREEN_MOVING = [
+  'SYS-E_05-01_polycarbonate_screen', 'SYS-E_05-04_height_release_latch',
+  'SYS-E_05-05_screen_allen_screw_1', 'SYS-E_05-06_screen_well_nut_1',
+  'SYS-E_05-07_screen_allen_screw_2', 'SYS-E_05-08_screen_well_nut_2',
+  'SYS-E_05-09_screen_allen_screw_3', 'SYS-E_05-10_screen_well_nut_3',
+  'SYS-E_05-11_screen_allen_screw_4', 'SYS-E_05-12_screen_well_nut_4',
+];
+const SIDESTAND_AXIS = new THREE.Vector3(0.95, 0.0, -0.31).normalize();
+const SIDESTAND_MOVING = [
+  'SYS-F_14-01_forged_side_stand', 'SYS-F_14-05_outer_return_spring', 'SYS-F_14-06_inner_return_spring',
+];
+
 export class Rig {
   constructor(parts) {
     this.parts = parts;
-    this.state = { crank: 0, rpm: 1200, gear: 0, running: false, timeScale: 0.02, front: 0, rear: 0, steer: 0 };
+    this.state = {
+      crank: 0, rpm: 1200, gear: 0, running: false, timeScale: 0.02,
+      front: 0, rear: 0, steer: 0, windscreen: 0, sideStand: 0,
+    };
+    this.slewed = { drumDeg: 0, forks: {}, windscreenM: 0, standDeg: 0 };
+    this.poses = null;
     this.engine = { rpm: 0, mode: 'off', t: 0, load: 0, combustion: false, cutUntil: 0 };
     this.cooling = { temp: AMBIENT_C, fanOn: false, fanSpeed: 0, fanAngle: 0 };
     const p = (code) => parts.get(code);
@@ -111,6 +136,9 @@ export class Rig {
     this.swingLen = this.rearAxle.distanceTo(this.pivot);
     this.shockUpper = pos('SYS-B_07_rear_shock');
     this.shockLower = blenderVec(p('SYS-A_02_swingarm').extras.shock_lower_mount);
+    this.drumC = parts.has('SYS-D_36_shift_drum') ? pos('SYS-D_36_shift_drum') : null;
+    this.oilPumpC = parts.has('SYS-D_38_oil_pump') ? pos('SYS-D_38_oil_pump') : null;
+    this.sideStandC = parts.has('SYS-F_14_side_stand') ? pos('SYS-F_14_side_stand') : null;
     this.wheelAngle = { front: 0, rear: 0 };
   }
 
@@ -240,6 +268,43 @@ export class Rig {
     m.set('SYS-D_34_balancer', rotAbout(pos('SYS-D_34_balancer'), X, -th));
     if (this.fan) m.set(FAN_ROTOR, rotAbout(this.fan.centre, this.fan.axis, this.cooling.fanAngle));
 
+    // Trochoid oil pump rotor & 39T driven gear driven off the clutch primary basket.
+    if (this.oilPumpC) {
+      const pumpRot = rotAbout(this.oilPumpC, X, mainAngle * (88 / 39));
+      m.set('SYS-D_38-02_trochoid_rotor_set', pumpRot);
+      m.set('SYS-D_38-03_pump_driven_gear_39t', pumpRot);
+    }
+
+    // 6-speed shift cam drum & 3 sliding selector forks (driven live by gear buttons N, 1..6!).
+    const slewK = Math.min(1, dt * 11);
+    const targetDrum = DRUM_ANGLES_DEG[s.gear] ?? 0;
+    this.slewed.drumDeg += (targetDrum - this.slewed.drumDeg) * slewK;
+    if (this.drumC) {
+      m.set('SYS-D_36_shift_drum', rotAbout(this.drumC, X, this.slewed.drumDeg * DEG));
+    }
+    for (const [fCode, throws] of Object.entries(FORK_THROWS_M)) {
+      const wantX = throws[s.gear] ?? 0;
+      const curX = (this.slewed.forks[fCode] ?? 0) + (wantX - (this.slewed.forks[fCode] ?? 0)) * slewK;
+      this.slewed.forks[fCode] = curX;
+      if (Math.abs(curX) > 1e-5) m.set(fCode, move(new THREE.Vector3(curX, 0, 0)));
+    }
+
+    // 4-position height-adjustable windscreen (0..3 -> 0..80 mm travel along sliding rails).
+    const wantWs = (Math.max(0, Math.min(3, s.windscreen || 0)) / 3) * 0.080;
+    this.slewed.windscreenM += (wantWs - this.slewed.windscreenM) * slewK;
+    if (Math.abs(this.slewed.windscreenM) > 1e-5) {
+      const T_ws = move(WINDSCREEN_AXIS.clone().multiplyScalar(this.slewed.windscreenM));
+      for (const c of WINDSCREEN_MOVING) m.set(c, T_ws);
+    }
+
+    // Retractable / deployable forged side stand (0 = stowed, 1 = deployed onto ground).
+    const wantStand = s.sideStand ? -78 : 0;
+    this.slewed.standDeg += (wantStand - this.slewed.standDeg) * Math.min(1, dt * 8);
+    if (this.sideStandC && Math.abs(this.slewed.standDeg) > 0.02) {
+      const R_stand = rotAbout(this.sideStandC, SIDESTAND_AXIS, this.slewed.standDeg * DEG);
+      for (const c of SIDESTAND_MOVING) m.set(c, R_stand);
+    }
+
     // Rear suspension: the swingarm turns about its pivot so the axle rises by the travel.
     const swing = Math.asin(Math.min(0.99, s.rear / this.swingLen));
     const R_swing = rotAbout(this.pivot, X, -swing * Math.sign(this.rearAxle.z - this.pivot.z || -1));
@@ -273,11 +338,23 @@ export class Rig {
     for (const code of STEERED_SPRUNG) m.set(code, R_steer.clone());
     for (const [code, part] of this.parts) if (part.extras.steers) m.set(code, R_steer.clone());
     const T_fork = move(this.steerAxis.clone().multiplyScalar(s.front));
+    const R_frontUnsprung = R_steer.clone().multiply(T_fork);
     for (const code of FRONT_UNSPRUNG) {
-      const mat = R_steer.clone().multiply(T_fork);
+      const mat = R_frontUnsprung.clone();
       if (FRONT_SPINS.includes(code)) mat.multiply(rotAbout(this.frontAxle, X, this.wheelAngle.front));
       m.set(code, mat);
     }
+
+    // Lock hydraulic brake banjos, over-fender crossover hose & lower-yoke clamp to their moving mounts.
+    for (const code of ['SYS-C_14-04_master_banjo_fitting', 'SYS-C_14-07_lower_yoke_hose_clamp', 'SYS-C_14-08_hose_clamp_bolt']) {
+      m.set(code, R_steer.clone());
+    }
+    for (const code of ['SYS-C_14-03_caliper_crossover_hose', 'SYS-C_14-05_right_caliper_banjo_fitting', 'SYS-C_14-06_left_caliper_banjo_fitting']) {
+      m.set(code, R_frontUnsprung.clone());
+    }
+    m.set('SYS-C_15-04_rear_caliper_banjo_fitting', R_swing.clone());
+
+    this.poses = { R_steer, R_frontUnsprung, R_swing, steer: s.steer, front: s.front, rear: s.rear };
     return m;
   }
 }
