@@ -2,7 +2,7 @@
 
 How the photorealistic Versys 650 visualizer will be built. [README.md](README.md) describes what the app will do; this file covers how to get there.
 
-> **Status: phase 1 done.** The Blender scripting pipeline is built and tested with test parts. No bike parts are modelled yet. Next: phase 0 (reference photos) and phase 2 (modelling).
+> **Status: phase 1 done, phase 0 mostly done.** The Blender scripting pipeline is built and tested with test parts. Official dimensions and 23 reference photos are collected; left-side, rear and internal references are still missing. No bike parts are modelled yet. Next: phase 2 (modelling).
 
 ## Decisions
 

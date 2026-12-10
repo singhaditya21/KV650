@@ -1,0 +1,169 @@
+{
+  "note": "Photos are local reference only: never commit them or use them as textures.",
+  "photos": [
+    {
+      "file": "photos/kaw_side_right_studio.png",
+      "view": "Right side, studio, near-orthographic. Primary side reference.",
+      "source": "Kawasaki Australia, Versys 650 product page",
+      "url": "https://content2.kawasaki.com/ContentStorage/KMA/ProductTopFeature/2341/a649b0d5-b8fa-4240-9008-9848fd6ccebe.jpg",
+      "licence": "copyright Kawasaki, reference only"
+    },
+    {
+      "file": "photos/kaw_3q_front_right_studio_2026.png",
+      "view": "Front three-quarter from the right, studio, 2026 grey (low resolution).",
+      "source": "Kawasaki Australia, Versys 650 product page",
+      "url": "https://content2.kawasaki.com/ContentStorage/KMA/Products/12304/3ca5b60c-1293-46cc-8a16-60163cb0a427.png",
+      "licence": "copyright Kawasaki, reference only"
+    },
+    {
+      "file": "photos/kaw_3q_front_right_studio_2025.png",
+      "view": "Front three-quarter from the right, studio, 2025 colours (low resolution).",
+      "source": "Kawasaki Australia, Versys 650 product page",
+      "url": "https://content2.kawasaki.com/ContentStorage/KMA/Products/12233/d7aeaa3c-3a5f-4e42-8566-881059690a5a.png",
+      "licence": "copyright Kawasaki, reference only"
+    },
+    {
+      "file": "photos/kaw_3q_front_right_studio_2024.png",
+      "view": "Front three-quarter from the right, studio, 2024 green (low resolution).",
+      "source": "Kawasaki Australia, Versys 650 product page",
+      "url": "https://content2.kawasaki.com/ContentStorage/KMA/Products/12145/95584212-0d8a-4b74-b837-55137af67cde.png",
+      "licence": "copyright Kawasaki, reference only"
+    },
+    {
+      "file": "photos/kaw_side_right_road_2026.png",
+      "view": "Right side on a road, nearly side-on.",
+      "source": "Kawasaki Australia, Versys 650 product page",
+      "url": "https://content2.kawasaki.com/ContentStorage/KMA/Products/12304/a6700a1a-1dd4-4b6f-9f19-edc4d21db7ec.jpg",
+      "licence": "copyright Kawasaki, reference only"
+    },
+    {
+      "file": "photos/kaw_side_right_town_panniers.png",
+      "view": "Right side with panniers, at distance.",
+      "source": "Kawasaki Australia, Versys 650 product page",
+      "url": "https://content2.kawasaki.com/ContentStorage/KMA/ProductTopFeature/2341/87b314e5-78c4-454d-ba29-c7c0a98558cc.jpg",
+      "licence": "copyright Kawasaki, reference only"
+    },
+    {
+      "file": "photos/kaw_front_riding_panniers_2024.png",
+      "view": "Front view, riding, with panniers.",
+      "source": "Kawasaki Australia, Versys 650 product page",
+      "url": "https://content2.kawasaki.com/ContentStorage/KMA/Products/12145/1013fd5d-d015-4234-9935-fef8c6076133.jpg",
+      "licence": "copyright Kawasaki, reference only"
+    },
+    {
+      "file": "photos/kaw_3q_front_riding_panniers_2025.png",
+      "view": "Front three-quarter, riding, with panniers.",
+      "source": "Kawasaki Australia, Versys 650 product page",
+      "url": "https://content2.kawasaki.com/ContentStorage/KMA/Products/12233/b57c4a11-545f-44ee-834f-074ba40decd2.jpg",
+      "licence": "copyright Kawasaki, reference only"
+    },
+    {
+      "file": "photos/kaw_3q_riding_panniers.png",
+      "view": "Three-quarter from the right, riding, with panniers.",
+      "source": "Kawasaki Australia, Versys 650 product page",
+      "url": "https://content2.kawasaki.com/ContentStorage/KMA/ProductTopFeature/2341/085f6452-9062-4aeb-a681-92960f074d97.jpg",
+      "licence": "copyright Kawasaki, reference only"
+    },
+    {
+      "file": "photos/kaw_front_riding_lights.png",
+      "view": "Front, riding, lights and fog lamps on.",
+      "source": "Kawasaki Australia, Versys 650 product page",
+      "url": "https://content2.kawasaki.com/ContentStorage/KMA/ProductTopFeature/2341/cfa6f35b-748a-44cd-97c8-61d56309e8d9.jpg",
+      "licence": "copyright Kawasaki, reference only"
+    },
+    {
+      "file": "photos/kaw_front_riding_cornering.png",
+      "view": "Front, cornering, fog lamps on.",
+      "source": "Kawasaki Australia, Versys 650 product page",
+      "url": "https://content2.kawasaki.com/ContentStorage/KMA/ProductTopFeature/2341/d5c69006-abb1-493b-894c-8162c5a48f28.jpg",
+      "licence": "copyright Kawasaki, reference only"
+    },
+    {
+      "file": "photos/kaw_top_cockpit.png",
+      "view": "Top-down rider view: tank top, bars, mirrors, TFT, screen.",
+      "source": "Kawasaki Australia, Versys 650 product page",
+      "url": "https://content2.kawasaki.com/ContentStorage/KMA/ProductTopFeature/2341/e18141ec-85e4-49c6-b642-435ab4720048.jpg",
+      "licence": "copyright Kawasaki, reference only"
+    },
+    {
+      "file": "photos/kaw_detail_front_fairing_screen.png",
+      "view": "Detail: front fairing, headlamps, screen, mirror (right).",
+      "source": "Kawasaki Australia, Versys 650 product page",
+      "url": "https://content2.kawasaki.com/ContentStorage/KMA/ProductTopFeature/2341/1a9d9c76-49bc-4601-a6b3-add21d647bc1.jpg",
+      "licence": "copyright Kawasaki, reference only"
+    },
+    {
+      "file": "photos/kaw_detail_engine_exhaust_right.png",
+      "view": "Detail: engine right side, covers, headers, underslung silencer.",
+      "source": "Kawasaki Australia, Versys 650 product page",
+      "url": "https://content2.kawasaki.com/ContentStorage/KMA/ProductTopFeature/2341/43ddd893-ed45-4f99-a187-56f7d1139bbf.jpg",
+      "licence": "copyright Kawasaki, reference only"
+    },
+    {
+      "file": "photos/kaw_detail_tail_light_indicators.png",
+      "view": "Detail: tail light, rear indicators, plate holder, pannier mounts.",
+      "source": "Kawasaki Australia, Versys 650 product page",
+      "url": "https://content2.kawasaki.com/ContentStorage/KMA/ProductTopFeature/2341/59c402db-f9de-4cfa-a8b9-e2204f352210.jpg",
+      "licence": "copyright Kawasaki, reference only"
+    },
+    {
+      "file": "photos/kaw_detail_usb_fuel_cap.png",
+      "view": "Detail: USB-C socket cover and fuel cap.",
+      "source": "Kawasaki Australia, Versys 650 product page",
+      "url": "https://content2.kawasaki.com/ContentStorage/KMA/ProductTopFeature/2341/02b4ca3b-2aca-4f60-b263-498824ba862f.jpg",
+      "licence": "copyright Kawasaki, reference only"
+    },
+    {
+      "file": "photos/kaw_detail_tft.png",
+      "view": "Detail: 4.3-inch TFT instrument cluster.",
+      "source": "Kawasaki Australia, Versys 650 product page",
+      "url": "https://content2.kawasaki.com/ContentStorage/KMA/ProductTopFeature/2341/ff55c1c1-979b-468b-ad6a-6e5ec142deb4.jpg",
+      "licence": "copyright Kawasaki, reference only"
+    },
+    {
+      "file": "photos/kaw_detail_top_case_panniers.png",
+      "view": "Detail: top case and panniers fitted.",
+      "source": "Kawasaki Australia, Versys 650 product page",
+      "url": "https://content2.kawasaki.com/ContentStorage/KMA/ProductTopFeature/2341/a2d85577-e767-4e04-b11d-d71e6f6c7167.jpg",
+      "licence": "copyright Kawasaki, reference only"
+    },
+    {
+      "file": "photos/kaw_accessories_collage.png",
+      "view": "Accessories: screen heights, fog lamps, handguards, top case.",
+      "source": "Kawasaki Australia, Versys 650 product page",
+      "url": "https://content2.kawasaki.com/ContentStorage/KMA/ProductTopFeature/2341/bccb284b-1acb-4e9a-8ad9-7acae52d2fc4.jpg",
+      "licence": "copyright Kawasaki, reference only"
+    },
+    {
+      "file": "photos/kaw_diagram_screen_adjust.png",
+      "view": "Diagram: screen height adjustment (side silhouette).",
+      "source": "Kawasaki Australia, Versys 650 product page",
+      "url": "https://content2.kawasaki.com/ContentStorage/KMA/ProductTopFeature/2341/8cb30837-0d17-45e4-ada8-d8a12bb84451.jpg",
+      "licence": "copyright Kawasaki, reference only"
+    },
+    {
+      "file": "photos/commons_3q_front_right_eicma.jpg",
+      "view": "Front three-quarter from the right, EICMA 2024 show stand.",
+      "source": "Wikimedia Commons",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/1/13/Kawasaki_Versys_650_2025.jpg",
+      "licence": "CC BY-SA 4.0",
+      "author": "AVMOTO"
+    },
+    {
+      "file": "photos/commons_side_right_eicma.jpg",
+      "view": "Right side, EICMA 2024 show stand.",
+      "source": "Wikimedia Commons",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/9/9f/Kawasaki_Versys_650_EICMA_2024.jpg",
+      "licence": "CC BY-SA 4.0",
+      "author": "AVMOTO"
+    },
+    {
+      "file": "photos/commons_panniers.jpg",
+      "view": "Factory panniers, off the bike.",
+      "source": "Wikimedia Commons",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/d/d6/Kawasaki_Versys_panniers.jpg",
+      "licence": "CC BY-SA 4.0",
+      "author": "Sgroey"
+    }
+  ]
+}

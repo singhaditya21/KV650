@@ -4,6 +4,24 @@ The model is checked against photos of the real bike.
 
 **Photos stay local.** Put them in `photos/`, which Git ignores. Never commit them to this public repo, and never use them as textures.
 
+## What's here
+
+- [`dimensions.json`](dimensions.json): official 2026 Versys 650 specs (model code KLE650HTFNW) from Kawasaki's spec sheet. Use these to scale the model: wheelbase 1,415 mm, length 2,165 mm, 25° rake, 108 mm trail, 300 mm and 250 mm discs, and the tyre sizes.
+- [`sources.json`](sources.json): every reference photo with what it shows, its source URL and its licence. This lets anyone rebuild the photo set. It holds 20 images from Kawasaki's official product page (copyrighted, reference only) and 3 from Wikimedia Commons (CC BY-SA 4.0).
+
+### Coverage
+
+| View | Covered by |
+| --- | --- |
+| Right side | `kaw_side_right_studio.png` (clean studio shot, the primary reference), plus road and show-stand photos |
+| Front three-quarter, right | Three studio shots (low resolution) and show-stand photos |
+| Front | Riding shots only, with a rider in the way |
+| Top | Rider's-eye view of the cockpit and tank |
+| Details | Front fairing and screen, right side of the engine and exhaust, tail light, TFT, fuel cap, accessories |
+| **Left side** | **Missing.** The chain, sprockets and clutch side need it. |
+| **Rear** | **Missing,** except a tail-light close-up |
+| **Underside and internals** | **Missing.** Needs the service manual or cutaway diagrams. |
+
 ## Camera matches
 
 `views.json` lists a camera for each photo. With the right camera, a render of the model lines up with the photo. Camera settings are plain numbers, so this file is committed.
