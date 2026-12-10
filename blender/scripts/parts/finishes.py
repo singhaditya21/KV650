@@ -28,7 +28,7 @@ TYRES = ("SYS-C_02_front_tyre", "SYS-C_09_rear_tyre")
 # Discs (or their rotors, where the disc is an assembly): planar UV size, and the wheel centre
 # (taken from refs: a just-parented component's matrix_world may not be evaluated yet).
 DISCS = {"SYS-C_03-01_rotor": (0.32, refs.FRONT_AXLE), "SYS-C_04-01_rotor": (0.32, refs.FRONT_AXLE),
-         "SYS-C_10_rear_disc": (0.27, refs.REAR_AXLE)}
+         "SYS-C_10-01_rotor": (0.27, refs.REAR_AXLE)}
 
 
 def build():

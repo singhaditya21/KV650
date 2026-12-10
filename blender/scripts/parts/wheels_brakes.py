@@ -205,12 +205,115 @@ def _wheel(end):
     if front:
         _front_wheel_assembly(wheel, centre, bead_r, rim_size)
         return
-    parts.register(
-        wheel, SYSTEM, 1 if front else 8, f"{end}_wheel", f"{end.title()} wheel",
-        pivot=centre, explode_dir=(0, 0, 0), explode_dist=0.0,
-        spec=f"Cast aluminium, {SPOKES} spokes, {rim_size}",
-        assumed="Rim width and hub dimensions",
-    )
+    _rear_wheel_assembly(wheel, centre, bead_r, rim_size)
+
+
+def _rear_wheel_assembly(wheel, centre, bead_r, rim_size):
+    """Rear wheel & cush-drive hub assembly (fiche 312015):
+    cast 6-spoke wheel, two 6204 wheel bearings + inner distance collar + right grease seal,
+    4-lobe rubber cush-drive damper, rear sprocket coupling hub + 6205 bearing + sleeve +
+    left grease seal + 5 x M10 sprocket studs & self-locking flange nuts, axle collars and valve."""
+    asm = parts.register_assembly(
+        SYSTEM, 8, "rear_wheel", "Rear wheel & cush-drive hub assembly", pivot=centre,
+        spec=f"Cast aluminium, {SPOKES} spokes, {rim_size}; 6204 wheel bearings, 6205 sprocket carrier bearing")
+    c = Vector(centre)
+    n = 1
+    parts.register_component(asm, n, "cast_wheel", "Cast rear wheel (rim, spokes and cush-drive hub)",
+                             wheel, None, pivot=centre)
+
+    def add(slug, title, obj, mat, direction, dist, **meta):
+        nonlocal n
+        n += 1
+        geom.smooth(obj, 32)
+        parts.register_component(asm, n, slug, title, obj, materials.get(mat) if mat else None,
+                                 explode_dir=direction, explode_dist=dist, **meta)
+
+    # Right & left 6204 wheel bearings (20 x 47 x 14 mm) + inner distance collar.
+    for s, side in ((-1, "right"), (1, "left")):
+        brg = hw_lib.ball_bearing(f"rear_bearing_{side}", 0.020, 0.047, 0.014, balls=9)
+        hw_lib.place(brg, c + Vector((s * 0.052, 0, 0)), (s, 0, 0))
+        add(f"bearing_6204_{side}", f"Wheel bearing 6204, {side} (20 x 47 x 14 mm)",
+            brg, "bearing_steel", (s, 0, 0), 0.11, spec="JIS 6204 deep-groove ball bearing")
+
+    spacer = hw_lib.bush("rear_distance_collar", 0.020, 0.027, 0.104)
+    hw_lib.place(spacer, c + Vector((-0.052, 0, 0)), (1, 0, 0))
+    add("distance_collar", "Inner hub bearing distance collar", spacer, "zinc_steel", (-1, 0, 0), 0.27)
+
+    r_seal = hw_lib.oil_seal("rear_grease_seal_r", 0.028, 0.047, 0.007)
+    hw_lib.place(r_seal, c + Vector((-0.067, 0, 0)), (-1, 0, 0))
+    add("grease_seal_right", "Right hub grease seal (28 x 47 x 7 mm)", r_seal, "rubber", (-1, 0, 0), 0.17)
+
+    r_col = hw_lib.bush("rear_axle_collar_r", 0.020, 0.032, 0.030)
+    hw_lib.place(r_col, c + Vector((-0.074, 0, 0)), (-1, 0, 0))
+    add("axle_collar_right", "Right rear axle spacer collar", r_col, "zinc_steel", (-1, 0, 0), 0.24)
+
+    # 4-pocket polyurethane cush-drive damper spiders inside left hub (92161).
+    dampers = []
+    for k in range(4):
+        ang = math.radians(45.0 + 90.0 * k)
+        vane = geom.revolve(f"cush_vane_{k}", [(0.032, 0.0), (0.064, 0.0), (0.064, 0.020), (0.032, 0.020)],
+                            segments=10, axis="X", angle=math.radians(52.0),
+                            start=ang - math.radians(26.0), closed_profile=True)
+        geom.bevel(vane, 0.002, segments=2)
+        geom.apply_modifiers(vane)
+        dampers.append(vane)
+    cush = geom.join(dampers, "rear_cush_damper")
+    geom.transform(cush, location=tuple(c + Vector((0.056, 0, 0))))
+    add("cush_drive_damper", "Rubber cush-drive hub shock damper (92161)", cush, "rubber", (1, 0, 0), 0.15)
+
+    # Rear sprocket coupling carrier (42033) + 6205 bearing (25 x 52 x 15 mm) + stepped sleeve + seal.
+    carrier = hw_lib._revolve("sprocket_coupling", [
+        (0.026, 0.0), (0.068, 0.0), (0.068, 0.010), (0.058, 0.018),
+        (0.058, 0.026), (0.034, 0.026), (0.026, 0.020),
+    ], segments=44)
+    stud_r = 0.052
+    c_holes = []
+    for b in range(5):
+        tb = 2 * math.pi * b / 5
+        c_holes.append(geom.cylinder(f"sc_sh_{b}", 0.0048, 0.030, segments=16, axis="Z",
+                                     center=(stud_r * math.cos(tb), stud_r * math.sin(tb), 0.018)))
+    geom.boolean_difference(carrier, c_holes)
+    hw_lib.place(carrier, c + Vector((0.062, 0, 0)), (1, 0, 0))
+    add("sprocket_coupling", "Rear sprocket coupling carrier (42033)", carrier, "cast_aluminium", (1, 0, 0), 0.22)
+
+    brg_6205 = hw_lib.ball_bearing("coupling_bearing_6205", 0.025, 0.052, 0.015, balls=10)
+    hw_lib.place(brg_6205, c + Vector((0.068, 0, 0)), (1, 0, 0))
+    add("coupling_bearing_6205", "Sprocket carrier ball bearing 6205 (25 x 52 x 15 mm)",
+        brg_6205, "bearing_steel", (1, 0, 0), 0.29)
+
+    c_sleeve = hw_lib.bush("coupling_inner_sleeve", 0.020, 0.025, 0.024)
+    hw_lib.place(c_sleeve, c + Vector((0.064, 0, 0)), (1, 0, 0))
+    add("coupling_sleeve", "Sprocket carrier inner sleeve collar", c_sleeve, "zinc_steel", (1, 0, 0), 0.26)
+
+    l_seal = hw_lib.oil_seal("coupling_grease_seal", 0.035, 0.052, 0.007)
+    hw_lib.place(l_seal, c + Vector((0.084, 0, 0)), (1, 0, 0))
+    add("coupling_grease_seal", "Left carrier grease seal (35 x 52 x 7 mm)", l_seal, "rubber", (1, 0, 0), 0.34)
+
+    l_col = hw_lib.bush("rear_axle_collar_l", 0.020, 0.035, 0.020)
+    hw_lib.place(l_col, c + Vector((0.091, 0, 0)), (1, 0, 0))
+    add("axle_collar_left", "Left rear axle spacer collar", l_col, "zinc_steel", (1, 0, 0), 0.39)
+
+    # 5 x M10 x 1.25 sprocket mounting studs and self-locking flange nuts (fiche 92153 / 92210).
+    for b in range(5):
+        tb = 2 * math.pi * b / 5
+        radial = Vector((0.0, math.cos(tb), math.sin(tb)))
+        st = hw_lib.stud(f"sprocket_stud_{b}", 0.010, 0.032, bottom_thread=0.013, top_thread=0.016)
+        hw_lib.place(st, c + Vector((0.080, 0, 0)) + radial * stud_r, (1, 0, 0))
+        add(f"sprocket_stud_{b + 1}", f"Sprocket carrier stud {b + 1} (M10 x 1.25 x 32)",
+            st, "black_oxide", (1, 0, 0), 0.32 + 0.008 * b)
+        fn = hw_lib.nut(f"sprocket_nut_{b}", 0.010, flange=True, lock=True)
+        hw_lib.place(fn, c + Vector((0.087, 0, 0)) + radial * stud_r, (1, 0, 0))
+        add(f"sprocket_locknut_{b + 1}", f"Sprocket flange locknut {b + 1} (M10 x 1.25)",
+            fn, "zinc_steel", (1, 0, 0), 0.44 + 0.008 * b)
+
+    t = REAR_SPOKE_PHASE + math.pi / SPOKES
+    radial = Vector((0.0, math.cos(t), math.sin(t)))
+    valve = geom.join([
+        geom.material(geom.cylinder_between("r_valve_body", c + radial * (bead_r - 0.030), c + radial * (bead_r - 0.008),
+                                            0.0045, segments=16), materials.get("rubber")),
+        geom.material(geom.cylinder_between("r_valve_cap", c + radial * (bead_r - 0.042), c + radial * (bead_r - 0.030),
+                                            0.0040, segments=16), materials.get("black_anodised"))], "rear_valve")
+    add("valve", "Tubeless tyre valve and cap", valve, None, tuple(-radial), 0.09)
 
 
 def _front_wheel_assembly(wheel, centre, bead_r, rim_size):
@@ -470,6 +573,42 @@ def _front_disc(side):
         parts.register_component(asm, n, f"disc_bolt_{b + 1}", f"Disc mounting bolt {b + 1} (M8 x 1.25 x 22 Allen)",
                                  bolt, materials.get("zinc_steel"), explode_dir=(side, 0, 0), explode_dist=0.22)
 
+    # Right front wheel carries the slotted Bosch 9.1MB ABS encoder tone ring (fiche 312018).
+    if side < 0:
+        tone = _abs_tone_ring("front_abs_ring", x + side * 0.0038, 0.043, 0.068, slots=48)
+        geom.transform(tone, location=refs.FRONT_AXLE)
+        geom.smooth(tone, 30)
+        n += 1
+        parts.register_component(asm, n, "abs_tone_ring", "Front Bosch ABS slotted encoder ring (48 windows)",
+                                 tone, materials.get("stainless_steel"), pivot=refs.FRONT_AXLE,
+                                 explode_dir=(side, 0, 0), explode_dist=0.17)
+        for b in range(3):
+            tb = 2 * math.pi * (b + 0.25) / 3
+            radial = Vector((0, math.cos(tb), math.sin(tb)))
+            ab = hw_lib.button_bolt(f"front_abs_bolt_{b}", 0.005, 0.012, flange=True)
+            hw_lib.place(ab, centre + Vector((x + side * 0.0048, 0, 0)) + radial * 0.047, (side, 0, 0))
+            geom.smooth(ab, 32)
+            n += 1
+            parts.register_component(asm, n, f"abs_ring_bolt_{b + 1}",
+                                     f"ABS tone ring screw {b + 1} (M5 x 0.8 x 12 button Allen)",
+                                     ab, materials.get("zinc_steel"), explode_dir=(side, 0, 0), explode_dist=0.26)
+
+
+def _abs_tone_ring(name, x_centre, r_in, r_out, slots=48):
+    """Stamped stainless Bosch ABS wheel-speed encoder ring with radial sensor windows."""
+    ring = _plate(name, lambda t: r_in, lambda t: r_out, x_centre, 0.0018, segments=slots * 3, rings=3)
+    cutters = []
+    r_mid = 0.5 * (r_in + 0.006 + r_out - 0.003)
+    slot_h = (r_out - r_in) * 0.48
+    for k in range(slots):
+        tk = 2 * math.pi * k / slots
+        win = geom.box(f"{name}_win_{k}", (0.006, 0.0022, slot_h))
+        geom.transform(win, location=(0, 0, r_mid))
+        win.data.transform(Matrix.Rotation(tk - math.pi / 2, 4, "X"))
+        geom.transform(win, location=(x_centre, 0, 0))
+        cutters.append(win)
+    return geom.boolean_difference(ring, cutters)
+
 
 def _stretch_tangential(t, factor):
     """Matrix that scales along the tangent direction at angle t in the YZ plane."""
@@ -483,11 +622,11 @@ def _stretch_tangential(t, factor):
 
 
 def _rear_disc():
-    """250 mm one-piece petal disc with lightening holes, on the right side."""
+    """250 mm petal rear brake disc & Bosch ABS encoder ring assembly (fiche 312018 / 312019)."""
     name = "rear_disc"
     x = -REAR_DISC_OFFSET
     petals = 20
-    disc = _plate(name, lambda t: 0.034, _petal(0.125, 0.004, petals), x, DISC_THICKNESS,
+    disc = _plate(f"{name}_rotor", lambda t: 0.034, _petal(0.125, 0.004, petals), x, DISC_THICKNESS,
                   segments=petals * 12, rings=6)
     holes = []
     for p in range(petals):
@@ -498,18 +637,44 @@ def _rear_disc():
     for b in range(5):
         holes.append((0.050, 2 * math.pi * b / 5, 0.0085))
     geom.boolean_difference(disc, _hole_cutters(name, x, holes, DISC_THICKNESS))
-    geom.material(disc, materials.get("disc_steel"))
-    bolts = [geom.cylinder(f"{name}_bolt_{b}", 0.0062, 0.0055, segments=6,
-                           center=(x - 0.004, 0.050 * math.cos(2 * math.pi * b / 5),
-                                   0.050 * math.sin(2 * math.pi * b / 5))) for b in range(5)]
-    bolts = geom.material(geom.join(bolts, f"{name}_bolts"), materials.get("zinc_steel"))
-    disc = geom.join([disc, bolts], name)
     geom.transform(disc, location=refs.REAR_AXLE)
     geom.smooth(disc, 30)
-    parts.register(disc, SYSTEM, 10, name, "Rear brake disc", pivot=refs.REAR_AXLE,
-                   explode_dir=(-1, 0, 0), explode_dist=0.18,
-                   spec="250 mm petal disc",
-                   assumed="Hole pattern, 5 mm thickness")
+
+    centre = Vector(refs.REAR_AXLE)
+    asm = parts.register_assembly(
+        SYSTEM, 10, name, "Rear brake disc & ABS encoder assembly", pivot=refs.REAR_AXLE,
+        explode_dir=(-1, 0, 0), explode_dist=0.18,
+        spec="250 mm stainless petal rotor, 48-slot Bosch ABS tone ring and 5 x M8 Allen bolts")
+    parts.register_component(asm, 1, "rotor", "Rear petal brake rotor (250 x 5 mm stainless)",
+                             disc, materials.get("disc_steel"), pivot=refs.REAR_AXLE,
+                             explode_dir=(-1, 0, 0), explode_dist=0.06)
+
+    tone = _abs_tone_ring("rear_abs_ring", x - 0.0038, 0.041, 0.064, slots=48)
+    geom.transform(tone, location=refs.REAR_AXLE)
+    geom.smooth(tone, 30)
+    parts.register_component(asm, 2, "abs_tone_ring", "Rear Bosch ABS slotted encoder ring (48 windows)",
+                             tone, materials.get("stainless_steel"), pivot=refs.REAR_AXLE,
+                             explode_dir=(-1, 0, 0), explode_dist=0.13)
+    n = 2
+    for b in range(5):
+        tb = 2 * math.pi * b / 5
+        radial = Vector((0, math.cos(tb), math.sin(tb)))
+        bolt = hw_lib.socket_bolt(f"rear_disc_bolt_{b}", 0.008, 0.022)
+        hw_lib.place(bolt, centre + Vector((x - 0.0025, 0, 0)) + radial * 0.050, (-1, 0, 0))
+        geom.smooth(bolt, 32)
+        n += 1
+        parts.register_component(asm, n, f"disc_bolt_{b + 1}", f"Rear disc bolt {b + 1} (M8 x 1.25 x 22 Allen)",
+                                 bolt, materials.get("zinc_steel"), explode_dir=(-1, 0, 0), explode_dist=0.20)
+    for b in range(3):
+        tb = 2 * math.pi * (b + 0.15) / 3
+        radial = Vector((0, math.cos(tb), math.sin(tb)))
+        ab = hw_lib.button_bolt(f"rear_abs_bolt_{b}", 0.005, 0.012, flange=True)
+        hw_lib.place(ab, centre + Vector((x - 0.0048, 0, 0)) + radial * 0.045, (-1, 0, 0))
+        geom.smooth(ab, 32)
+        n += 1
+        parts.register_component(asm, n, f"abs_ring_bolt_{b + 1}",
+                                 f"Rear ABS ring screw {b + 1} (M5 x 0.8 x 12 button Allen)",
+                                 ab, materials.get("zinc_steel"), explode_dir=(-1, 0, 0), explode_dist=0.25)
 
 
 # ---------------------------------------------------------------- calipers
@@ -713,30 +878,146 @@ def _front_caliper(side):
 
 
 def _rear_caliper():
+    """Nissin single-piston sliding rear caliper, axle-mounted carrier bracket & Bosch ABS sensor
+    assembly (fiche 312018 / 312019)."""
     name = "rear_caliper"
     side = -1
     x = side * REAR_DISC_OFFSET
     angle, span = 75.0, 48.0
-    pieces = _caliper_body(name, x, side, angle, span, r_in=0.084, r_out=0.135,
-                           s_in=-0.016, s_out=0.026, pistons=1, piston_r=0.019)
-    # Bracket plate from the axle up to the caliper, in the gap between the disc
-    # and the swingarm's right arm.
+    r_in, r_out, s_in, s_out, piston_r = 0.084, 0.135, -0.016, 0.026, 0.019
+    piston_rad = piston_r - 0.0035
+    r_mid = 0.5 * (r_in + r_out)
     t = math.radians(angle)
-    plate_x = x + side * 0.016
-    boss = geom.cylinder(f"{name}_bracket_boss", 0.027, 0.008, segments=32, center=(plate_x, 0, 0))
-    arm = geom.box(f"{name}_bracket_arm", (0.008, 0.085, 0.046),
-                   center=(plate_x, 0.0, 0.0))
-    geom.transform(arm, location=(0, 0.055, 0))
+    radial = Vector((0.0, math.cos(t), math.sin(t)))
+    tangent = Vector((0.0, -math.sin(t), math.cos(t)))
+    axle = Vector(refs.REAR_AXLE)
+    out = Vector((side, 0, 0))
+    pivot = axle + Vector((x, 0.110 * math.cos(t), 0.110 * math.sin(t)))
+
+    asm = parts.register_assembly(
+        SYSTEM, 11, name, "Rear brake caliper, bracket & ABS sensor assembly",
+        pivot=tuple(pivot), explode_dir=(-1, 0, 0.45), explode_dist=0.28,
+        spec="Nissin single-piston sliding caliper on swingarm/axle torque bracket with Bosch ABS sensor")
+    n = 0
+
+    def add(slug, title, obj, mat, direction, dist, **meta):
+        nonlocal n
+        n += 1
+        geom.smooth(obj, 34)
+        parts.register_component(asm, n, slug, title, obj, materials.get(mat) if mat else None,
+                                 explode_dir=tuple(direction), explode_dist=dist, **meta)
+
+    body = geom.join(_caliper_body(name, x, side, angle, span, r_in, r_out, s_in, s_out,
+                                   pistons=1, piston_r=piston_r, with_hardware=False), f"{name}_body")
+    bore = geom.cylinder(f"{name}_cyl_bore", piston_rad + 0.0003, 0.022, segments=32,
+                         center=(x + side * 0.015, r_mid * math.cos(t), r_mid * math.sin(t)))
+    geom.boolean_difference(body, [bore])
+    geom.transform(body, location=refs.REAR_AXLE)
+    add("body", "Rear caliper body casting (single-bore Nissin)", body, "caliper_black", out, 0.08)
+
+    # Torque-arm carrier bracket with drilled 20.4 mm axle bore and ABS sensor seat.
+    plate_x = x + side * 0.017
+    boss = geom.cylinder(f"{name}_bracket_boss", 0.026, 0.010, segments=32, center=(plate_x, 0, 0))
+    arm = geom.box(f"{name}_bracket_arm", (0.009, 0.088, 0.048), center=(plate_x, 0.054, 0.0))
     geom.transform(arm, rotation_deg=(angle, 0, 0))
     bracket = geom.join([boss, arm], f"{name}_bracket")
-    geom.bevel(bracket, 0.003, segments=2, angle_deg=30)
+    geom.bevel(bracket, 0.0028, segments=2, angle_deg=30)
     geom.apply_modifiers(bracket)
-    pieces.append(geom.material(bracket, materials.get("caliper_black")))
-    caliper = geom.join(pieces, name)
-    geom.transform(caliper, location=refs.REAR_AXLE)
-    geom.smooth(caliper, 35)
-    pivot = Vector(refs.REAR_AXLE) + Vector((x, 0.110 * math.cos(t), 0.110 * math.sin(t)))
-    parts.register(caliper, SYSTEM, 11, name, "Rear brake caliper and bracket",
-                   pivot=tuple(pivot), explode_dir=(-1, 0, 0.5), explode_dist=0.32,
-                   spec="Single-piston",
-                   assumed="Body proportions, bracket shape and position angle")
+    axle_hole = geom.cylinder(f"{name}_axle_bore", 0.0102, 0.030, segments=28, center=(plate_x, 0, 0))
+    geom.boolean_difference(bracket, [axle_hole])
+    geom.transform(bracket, location=refs.REAR_AXLE)
+    add("carrier_bracket", "Rear caliper axle torque bracket", bracket, "caliper_black", -out, 0.04)
+
+    # Hollow 31 mm chromed steel cup piston + pressure seal + dust wiper seal.
+    at = axle + radial * r_mid
+    piston = hw_lib._revolve(f"{name}_piston", [
+        (0.0, 0.0), (piston_rad - 0.0006, 0.0), (piston_rad, 0.0006),
+        (piston_rad, 0.016), (piston_rad - 0.0024, 0.016),
+        (piston_rad - 0.0024, 0.003), (0.0, 0.003),
+    ], segments=36)
+    hw_lib.place(piston, at + Vector((x + side * 0.025, 0, 0)), (-side, 0, 0))
+    add("piston", "Hollow rear caliper piston (31 mm chromed steel)", piston, "chrome", out, 0.16)
+
+    p_seal = hw_lib.o_ring(f"{name}_p_seal", 2 * piston_rad, 0.0022)
+    hw_lib.place(p_seal, at + Vector((x + side * 0.021, 0, 0)), (side, 0, 0))
+    add("piston_seal", "Piston fluid seal", p_seal, "rubber", out, 0.21)
+
+    d_seal = hw_lib.o_ring(f"{name}_d_seal", 2 * piston_rad, 0.0014)
+    hw_lib.place(d_seal, at + Vector((x + side * 0.013, 0, 0)), (side, 0, 0))
+    add("piston_dust_seal", "Piston dust wiper seal", d_seal, "rubber", out, 0.25)
+
+    for which, sgn in (("outer", 1), ("inner", -1)):
+        lining = geom.revolve(f"{name}_{which}_lining", [(r_in + 0.008, 0.0), (r_out - 0.010, 0.0),
+                                                          (r_out - 0.010, 0.0075), (r_in + 0.008, 0.0075)],
+                              segments=12, axis="X", angle=math.radians(span * 0.78),
+                              start=math.radians(angle - span * 0.39), closed_profile=True)
+        backing = geom.revolve(f"{name}_{which}_backing", [(r_in + 0.006, 0.0075), (r_out - 0.005, 0.0075),
+                                                            (r_out - 0.005, 0.0105), (r_in + 0.006, 0.0105)],
+                               segments=12, axis="X", angle=math.radians(span * 0.84),
+                               start=math.radians(angle - span * 0.42), closed_profile=True)
+        pad = geom.join([geom.material(lining, materials.get("friction_plate")),
+                         geom.material(backing, materials.get("zinc_steel"))], f"{name}_{which}_pad")
+        face = side * sgn
+        pad.data.transform(Matrix.Diagonal((face, 1, 1, 1)))
+        geom.recalc_normals(pad)
+        geom.transform(pad, location=tuple(axle + Vector((x + face * DISC_THICKNESS / 2, 0, 0))))
+        add(f"pad_{which}", f"Rear brake pad, {which}", pad, None, radial + Vector((face * 0.4, 0, 0)),
+            0.13 if which == "outer" else 0.11, spec="Sintered")
+
+    pin_c = axle + radial * (r_out - 0.008)
+    pin_head = hw_lib.socket_bolt(f"{name}_pad_pin_h", 0.006, 0.009)
+    pin_rod = geom.cylinder(f"{name}_pad_pin_r", 0.0023, 0.036, segments=16, axis="Z", center=(0, 0, -0.027))
+    pin = geom.join([pin_head, pin_rod], f"{name}_pad_pin")
+    hw_lib.place(pin, pin_c + Vector((x + side * 0.026, 0, 0)), (side, 0, 0))
+    add("pad_pin", "Rear pad hanger Allen pin", pin, "zinc_steel", out, 0.23)
+
+    plug = hw_lib.socket_bolt(f"{name}_pin_plug", 0.008, 0.004, thread_length=0.0035)
+    hw_lib.place(plug, pin_c + Vector((x + side * 0.029, 0, 0)), (side, 0, 0))
+    add("pad_pin_plug", "Pad pin protective screw plug (M10 x 1.0)", plug, "black_oxide", out, 0.29)
+
+    p_spring = geom.box(f"{name}_pad_spring", (0.022, 0.0015, 0.024))
+    p_spring.data.transform(Matrix.Rotation(t, 4, "X"))
+    geom.transform(p_spring, location=tuple(axle + Vector((x, 0, 0)) + radial * (r_out - 0.004)))
+    add("pad_spring", "Anti-rattle pad spring", p_spring, "stainless_steel", radial, 0.17)
+
+    for k, sgn in enumerate((-1, 1)):
+        sp_pos = axle + radial * (r_in + 0.008) + tangent * (sgn * 0.024)
+        sp = hw_lib.hex_bolt(f"{name}_slide_pin_{k}", 0.008, 0.034, flange=False, thread_length=0.010)
+        hw_lib.place(sp, sp_pos + Vector((x - side * 0.014, 0, 0)), (-side, 0, 0))
+        add(f"slide_pin_{k + 1}", f"Rear caliper slide guide pin {k + 1} (M8 x 1.25)", sp, "chrome", -out, 0.14 + 0.02 * k)
+        sb = hw_lib.oil_seal(f"{name}_slide_boot_{k}", 0.008, 0.014, 0.009)
+        hw_lib.place(sb, sp_pos + Vector((x + side * 0.010, 0, 0)), (side, 0, 0))
+        add(f"slide_boot_{k + 1}", f"Slide pin dust boot {k + 1}", sb, "rubber", -out, 0.09)
+
+    tb = math.radians(angle + span * 0.34)
+    rb = Vector((0, math.cos(tb), math.sin(tb)))
+    bleed = hw_lib.bleed_nipple(f"{name}_bleed", 0.007, 0.023)
+    hw_lib.place(bleed, axle + Vector((x + side * s_out * 0.5, 0, 0)) + rb * (r_out + 0.001), tuple(rb))
+    add("bleed_valve", "Hollow brake bleed nipple (M7 x 1.0)", bleed, "zinc_steel", rb, 0.12)
+    b_cap = hw_lib._revolve(f"{name}_bleed_cap", [
+        (0.0018, 0.0), (0.0045, 0.0), (0.0045, 0.008), (0.0032, 0.0105), (0.0, 0.0105)
+    ], segments=18)
+    hw_lib.place(b_cap, axle + Vector((x + side * s_out * 0.5, 0, 0)) + rb * (r_out + 0.008), tuple(rb))
+    add("bleed_cap", "Bleed nipple rubber dust cap", b_cap, "rubber", rb, 0.17)
+
+    ti = math.radians(angle - span * 0.22)
+    ri = Vector((0, math.cos(ti), math.sin(ti)))
+    inlet = axle + Vector((x + side * s_out * 0.52, 0, 0)) + ri * r_out
+    banjo = hw_lib.banjo_bolt(f"{name}_banjo", 0.010, 0.024)
+    hw_lib.place(banjo, inlet + ri * 0.014, tuple(ri))
+    add("banjo_bolt", "Cross-drilled hydraulic banjo bolt (M10 x 1.25)", banjo, "zinc_steel", ri, 0.19)
+    for k, h in enumerate((0.0, 0.0125)):
+        w = hw_lib.washer(f"{name}_bw_{k}", 0.0102, 0.016, 0.0015)
+        hw_lib.place(w, inlet + ri * h, tuple(ri))
+        add(f"banjo_washer_{k + 1}", f"Banjo copper crush washer {k + 1}", w, "copper_washer", ri, 0.09 + 0.04 * k)
+
+    # Bosch rear wheel-speed hall sensor facing the 48-window ABS encoder ring + M6 flange bolt.
+    sens_pos = axle + radial * 0.053 + Vector((x - 0.011, 0, 0))
+    sens_probe = geom.cylinder(f"{name}_abs_probe", 0.0055, 0.018, segments=18, axis="X", center=tuple(sens_pos))
+    sens_tab = geom.box(f"{name}_abs_tab", (0.005, 0.018, 0.012),
+                        center=tuple(sens_pos + radial * 0.011 + Vector((-0.006, 0, 0))))
+    sensor = geom.join([sens_probe, sens_tab], f"{name}_abs_sensor")
+    add("abs_wheel_sensor", "Rear Bosch ABS wheel-speed hall sensor", sensor, "plastic_black_textured", out, 0.18)
+    sb_bolt = hw_lib.hex_bolt(f"{name}_abs_bolt", 0.006, 0.016, flange=True, af=0.008)
+    hw_lib.place(sb_bolt, sens_pos + radial * 0.014 + Vector((-0.009, 0, 0)), (-1, 0, 0))
+    add("abs_sensor_bolt", "ABS wheel-speed sensor bolt (M6 x 1.0 x 16)", sb_bolt, "zinc_steel", out, 0.25)

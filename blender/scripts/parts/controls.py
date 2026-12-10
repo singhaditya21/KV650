@@ -17,7 +17,7 @@ import math
 
 from mathutils import Vector
 
-from kv650 import geom, materials, parts, refs
+from kv650 import geom, hardware as hw_lib, materials, parts, refs
 from kv650.surface import px_y, px_z
 
 SYSTEM = "SYS-F"
@@ -230,45 +230,192 @@ def _instruments():
 PEG_Y, PEG_Z = 0.200, 0.350
 
 
-def _peg(name, x_in, x_out, y, z):
-    body = geom.cylinder_between(name, Vector((x_in, y, z)), Vector((x_out, y, z)), 0.012, segments=16)
-    pad = geom.box(f"{name}_rubber", (abs(x_out - x_in) * 0.8, 0.030, 0.012),
-                   center=((x_in + x_out) / 2 + (x_out - x_in) * 0.05, y, z + 0.010))
-    return [geom.material(body, materials.get("polished_aluminium")), geom.material(pad, materials.get("rubber"))]
+def _trussed_footrest_stay(name, s):
+    """Open-window die-cast rider footrest / swingarm-pivot stay (35063A right, 35063 left;
+    fiche F2131): triangular perimeter frame with machined triangular lightening window and
+    bosses for the two rubber-damped M10 frame bolts, pivot cover plug, heel guard and peg clevis."""
+    x = s * 0.153
+    outline = [
+        (0.116, 0.585), (0.182, 0.605), (0.278, 0.505), (0.274, 0.402),
+        (0.232, 0.322), (0.178, 0.308), (0.134, 0.348), (0.108, 0.455),
+    ]
+    plate = geom.prism(f"{name}_plate", outline, x, 0.011)
+    geom.bevel(plate, 0.003, segments=2)
+    geom.apply_modifiers(plate)
+
+    # Cut open triangular truss pockets and drilled fastener bores (as in kaw_diagram_frame_fittings.gif).
+    win_a = geom.prism(f"{name}_win_a", [(0.145, 0.545), (0.232, 0.492), (0.165, 0.445)], x, 0.032)
+    win_b = geom.prism(f"{name}_win_b", [(0.160, 0.415), (0.242, 0.448), (0.214, 0.356)], x, 0.032)
+    cutters = [
+        win_a, win_b,
+        geom.cylinder(f"{name}_piv_hole", 0.017, 0.036, segments=24, center=(x, 0.1654, 0.4418)),
+        geom.cylinder(f"{name}_mb1", 0.0085, 0.036, segments=18, center=(x, 0.154, 0.566)),
+        geom.cylinder(f"{name}_mb2", 0.0085, 0.036, segments=18, center=(x, 0.218, 0.365)),
+    ]
+    geom.boolean_difference(plate, cutters)
+
+    clevis_top = geom.box(f"{name}_clev_t", (0.022, 0.026, 0.006), center=(x + s * 0.011, PEG_Y, PEG_Z + 0.012))
+    clevis_bot = geom.box(f"{name}_clev_b", (0.022, 0.026, 0.006), center=(x + s * 0.011, PEG_Y, PEG_Z - 0.012))
+    stay = geom.join([plate, clevis_top, clevis_bot], name)
+    geom.boolean_difference(stay, [
+        geom.cylinder(f"{name}_clev_pin_h", 0.0042, 0.044, segments=16, axis="Z",
+                      center=(x + s * 0.014, PEG_Y, PEG_Z))
+    ])
+    return stay
+
+
+def _folding_peg_parts(prefix, s, x_clevis, y, z, bank_feeler=True):
+    """Build articulated folding footpeg components (fiche F2160): cast alloy peg body (34028A/B/C/D),
+    ribbed rubber tread (34028), two M5 underside tread screws (92172), clevis pin (92043),
+    retaining circlip (482) and optional bank-angle sensor bolt (92154)."""
+    x_in = x_clevis + s * 0.006
+    x_out = x_clevis + s * 0.094
+    xc = 0.5 * (x_in + x_out)
+    peg_body = geom.box(f"{prefix}_alloy", (abs(x_out - x_in), 0.032, 0.016), center=(xc, y, z - 0.003))
+    geom.bevel(peg_body, 0.0035, segments=2)
+    geom.apply_modifiers(peg_body)
+
+    tread = geom.box(f"{prefix}_rubber", (abs(x_out - x_in) * 0.82, 0.030, 0.011),
+                     center=(xc + s * 0.005, y, z + 0.009))
+    geom.bevel(tread, 0.0025, segments=2)
+    geom.apply_modifiers(tread)
+
+    s1 = hw_lib.jis_screw(f"{prefix}_tread_sc1", 0.005, 0.012)
+    hw_lib.place(s1, (xc - s * 0.016, y, z - 0.011), (0, 0, -1))
+    s2 = hw_lib.jis_screw(f"{prefix}_tread_sc2", 0.005, 0.012)
+    hw_lib.place(s2, (xc + s * 0.022, y, z - 0.011), (0, 0, -1))
+
+    pin = hw_lib.dowel_pin(f"{prefix}_clevis_pin", 0.008, 0.034, hollow=False)
+    hw_lib.place(pin, (x_clevis + s * 0.004, y, z - 0.017), (0, 0, 1))
+    clip = hw_lib.circlip(f"{prefix}_circlip", 0.008, 0.0010, internal=False)
+    hw_lib.place(clip, (x_clevis + s * 0.004, y, z - 0.018), (0, 0, -1))
+
+    spring = hw_lib.coil_spring(f"{prefix}_spring", 0.013, 0.0018, 0.015, 4)
+    hw_lib.place(spring, (x_clevis + s * 0.004, y, z - 0.008), (0, 0, 1))
+
+    feeler = None
+    if bank_feeler:
+        feeler = hw_lib.hex_bolt(f"{prefix}_bank_sensor", 0.006, 0.022, flange=False)
+        hw_lib.place(feeler, (x_out - s * 0.008, y, z - 0.026), (0, 0, -1))
+    return peg_body, tread, s1, s2, pin, clip, spring, feeler
 
 
 def _rider_footrests():
-    outline = [(0.100, 0.600), (0.200, 0.620), (0.290, 0.520), (0.290, 0.410), (0.240, 0.320),
-               (0.180, 0.300), (0.130, 0.340), (0.098, 0.470)]
-    for s, idx in ((-1, 9), (1, 10)):
-        plate = geom.prism(f"footrest_bracket_{s}", outline, s * 0.153, 0.010)
-        geom.bevel(plate, 0.004, segments=2)
-        geom.apply_modifiers(plate)
-        pieces = [geom.material(plate, materials.get("engine_black"))]
-        pieces += _peg(f"rider_peg_{s}", s * 0.158, s * 0.250, PEG_Y, PEG_Z)
-        fr = geom.join(pieces, f"rider_footrest_{s}")
-        geom.smooth(fr, 40)
+    """Rider footrest stays, vibration dampers, heel guards & folding pegs (fiche F2131 & F2160)."""
+    for s, idx, fcode, hcode in ((-1, 9, "35063A", "55020A"), (1, 10, "35063", "55020")):
         side = "right" if s < 0 else "left"
-        parts.register(fr, SYSTEM, idx, f"rider_footrest_{side}", f"Rider footrest and bracket, {side}",
-                       pivot=(s * 0.153, 0.200, 0.450), explode_dir=(s, 0, 0), explode_dist=0.18,
-                       assumed="Bracket outline and peg height")
+        x = s * 0.153
+        asm = parts.register_assembly(
+            SYSTEM, idx, f"rider_footrest_{side}",
+            f"Rider footrest stay, heel guard & peg assembly, {side} (fiche F2131 / F2160)",
+            pivot=(x, 0.200, 0.450), explode_dir=(s, 0, 0), explode_dist=0.18,
+            spec=f"Die-cast trussed stay ({fcode}) on rubber dampers (92161) with heel guard ({hcode}) & folding peg")
+        n = 0
+
+        def add(slug, title, obj, mat, direction, dist, **meta):
+            nonlocal n
+            n += 1
+            geom.smooth(obj, 34)
+            parts.register_component(asm, n, slug, title, obj, materials.get(mat) if mat else None,
+                                     explode_dir=tuple(direction), explode_dist=dist, **meta)
+
+        stay = _trussed_footrest_stay(f"rider_stay_{side}", s)
+        add("stay_casting", f"Die-cast trussed footrest bracket ({fcode})", stay, "engine_black", (s, 0, 0), 0.05)
+
+        plug = hw_lib.dowel_pin(f"pivot_cap_{side}", 0.032, 0.006, hollow=False)
+        hw_lib.place(plug, (x + s * 0.004, 0.1654, 0.4418), (s, 0, 0))
+        add("pivot_cap_plug", "Swingarm pivot decorative cap (92066)", plug, "plastic_black_textured", (s, 0, 0), 0.13)
+
+        # Two rubber vibration dampers (92161), stepped steel collars (92152) & M10 flange bolts (92154).
+        for j, (my, mz) in enumerate(((0.154, 0.566), (0.218, 0.365))):
+            dmp = hw_lib.bush(f"rf_damp_{side}_{j}", 0.0105, 0.022, 0.014)
+            hw_lib.place(dmp, (x - s * 0.007, my, mz), (s, 0, 0))
+            add(f"rubber_damper_{j + 1}", f"Footrest bracket rubber damper {j + 1} (92161)", dmp, "rubber", (-s, 0, 0), 0.05)
+            col = hw_lib.bush(f"rf_col_{side}_{j}", 0.0102, 0.015, 0.017)
+            hw_lib.place(col, (x - s * 0.008, my, mz), (s, 0, 0))
+            add(f"mount_collar_{j + 1}", f"Damper steel sleeve collar {j + 1} (92152)", col, "zinc_steel", (s, 0, 0), 0.11)
+            mb = hw_lib.socket_bolt(f"rf_bolt_{side}_{j}", 0.010, 0.035)
+            hw_lib.place(mb, (x + s * 0.009, my, mz), (s, 0, 0))
+            add(f"mount_bolt_{j + 1}", f"Footrest stay mounting bolt {j + 1} (92154, M10 x 1.25 x 35 Allen)",
+                mb, "zinc_steel", (s, 0, 0), 0.18)
+
+        # Stamped heel guard plate (55020 / 55020A) + two M6 button-head Allen screws (92154A).
+        hg_outline = [(0.228, 0.510), (0.292, 0.482), (0.285, 0.388), (0.236, 0.382)]
+        hguard = geom.prism(f"heel_guard_{side}", hg_outline, x + s * 0.009, 0.003)
+        geom.bevel(hguard, 0.0015, segments=2)
+        geom.apply_modifiers(hguard)
+        add("heel_guard", f"Stamped heel guard plate ({hcode})", hguard, "satin_black_frame", (s, 0.2, 0.2), 0.14)
+        for j, (hy, hz) in enumerate(((0.252, 0.486), (0.256, 0.402))):
+            hb = hw_lib.button_bolt(f"hg_bolt_{side}_{j}", 0.006, 0.014, flange=True)
+            hw_lib.place(hb, (x + s * 0.011, hy, hz), (s, 0, 0))
+            add(f"heel_guard_screw_{j + 1}", f"Heel guard button Allen screw {j + 1} (92154A, M6 x 1.0 x 14)",
+                hb, "zinc_steel", (s, 0, 0), 0.22)
+
+        # Articulated rider peg assembly (fiche F2160).
+        peg_b, tread, sc1, sc2, cpin, clip, spr, feeler = _folding_peg_parts(
+            f"rider_peg_{side}", s, x + s * 0.010, PEG_Y, PEG_Z, bank_feeler=True)
+        add("peg_body", "Cast aluminium folding footpeg (34028A/B)", peg_b, "cast_aluminium", (s, 0, 0), 0.16)
+        add("peg_rubber", "Ribbed rubber footpeg damper pad (34028)", tread, "rubber", (0, 0, 1), 0.14)
+        add("tread_screw_1", "Footpeg rubber retaining screw 1 (92172, M5 x 0.8 x 12)", sc1, "zinc_steel", (0, 0, -1), 0.13)
+        add("tread_screw_2", "Footpeg rubber retaining screw 2 (92172, M5 x 0.8 x 12)", sc2, "zinc_steel", (0, 0, -1), 0.15)
+        add("clevis_pin", "Footpeg pivot clevis pin (92043, 8 x 34 mm)", cpin, "zinc_steel", (0, 0, 1), 0.18)
+        add("clevis_circlip", "Clevis pin retaining circlip (482)", clip, "zinc_steel", (0, 0, -1), 0.12)
+        add("return_spring", "Footpeg torsion return spring (92145)", spr, "spring_steel", (0, 0, 1), 0.11)
+        add("bank_sensor_bolt", "Lean bank-angle feeler bolt (92154, M6)", feeler, "zinc_steel", (0, 0, -1), 0.19)
 
 
 def _passenger_footrests():
-    outline = [(0.450, 0.660), (0.560, 0.665), (0.585, 0.555), (0.555, 0.495), (0.500, 0.500), (0.462, 0.580)]
+    """Passenger footrest hangers, detent ball/spring mechanisms & folding pegs (fiche F2160)."""
+    outline = [(0.454, 0.660), (0.556, 0.664), (0.580, 0.555), (0.554, 0.498), (0.502, 0.504), (0.464, 0.582)]
+    win = [(0.484, 0.635), (0.542, 0.636), (0.552, 0.562), (0.500, 0.565)]
     py, pz = px_y(463), px_z(610)
-    pieces = []
-    for s in (-1, 1):
-        plate = geom.prism(f"pillion_bracket_{s}", outline, s * 0.130, 0.010)
-        geom.bevel(plate, 0.004, segments=2)
+    asm = parts.register_assembly(
+        SYSTEM, 11, "passenger_footrests",
+        "Passenger footrest hangers, detent mechanisms & pegs assembly (fiche F2160)",
+        pivot=(0.0, py, pz), explode_dir=(0, 0.3, -1), explode_dist=0.18,
+        spec="Left & right pillion hangers with ball-detent folding pegs (34028C/D)")
+    n = 0
+
+    def add(slug, title, obj, mat, direction, dist, **meta):
+        nonlocal n
+        n += 1
+        geom.smooth(obj, 34)
+        parts.register_component(asm, n, slug, title, obj, materials.get(mat) if mat else None,
+                                 explode_dir=tuple(direction), explode_dist=dist, **meta)
+
+    for s, side in ((-1, "right"), (1, "left")):
+        x = s * 0.130
+        plate = geom.prism(f"pillion_hanger_{side}", outline, x, 0.010)
+        geom.bevel(plate, 0.003, segments=2)
         geom.apply_modifiers(plate)
-        pieces.append(geom.material(plate, materials.get("engine_black")))
-        pieces += _peg(f"pillion_peg_{s}", s * 0.135, s * 0.225, py, pz)
-    pf = geom.join(pieces, "passenger_footrests")
-    geom.smooth(pf, 40)
-    parts.register(pf, SYSTEM, 11, "passenger_footrests", "Passenger footrests and brackets",
-                   pivot=(0.0, py, pz), explode_dir=(0, 0.3, -1), explode_dist=0.18,
-                   assumed="Bracket outline")
+        geom.boolean_difference(plate, [geom.prism(f"pil_win_{side}", win, x, 0.030)])
+        add(f"hanger_{side}", f"Pillion footrest trussed hanger, {side}", plate, "satin_black_frame", (s, 0, 0), 0.05)
+
+        for j, my in enumerate((0.476, 0.542)):
+            mb = hw_lib.socket_bolt(f"pil_mbolt_{side}_{j}", 0.008, 0.025)
+            hw_lib.place(mb, (x + s * 0.006, my, 0.654), (s, 0, 0))
+            add(f"hanger_bolt_{side}_{j + 1}",
+                f"Pillion hanger frame bolt {j + 1}, {side} (M8 x 1.25 x 25 Allen)",
+                mb, "zinc_steel", (s, 0, 0), 0.13 + 0.02 * j)
+
+        peg_b, tread, sc1, sc2, cpin, clip, _, _ = _folding_peg_parts(
+            f"pillion_peg_{side}", s, x + s * 0.006, py, pz, bank_feeler=False)
+        add(f"peg_body_{side}", f"Cast folding pillion peg, {side} (34028C/D)", peg_b, "cast_aluminium", (s, 0, 0), 0.14)
+        add(f"peg_rubber_{side}", f"Pillion peg rubber tread, {side} (34028)", tread, "rubber", (0, 0, 1), 0.12)
+        add(f"tread_screw_{side}_1", f"Pillion tread screw 1, {side} (92172, M5)", sc1, "zinc_steel", (0, 0, -1), 0.11)
+        add(f"tread_screw_{side}_2", f"Pillion tread screw 2, {side} (92172, M5)", sc2, "zinc_steel", (0, 0, -1), 0.13)
+        add(f"clevis_pin_{side}", f"Pillion peg clevis pin, {side} (92043B)", cpin, "zinc_steel", (0, 0, 1), 0.16)
+        add(f"circlip_{side}", f"Pillion clevis retaining clip, {side} (482A)", clip, "zinc_steel", (0, 0, -1), 0.10)
+
+        # Detent ball (92140), detent spring (92145A) & stop plate (32085) inside the folding clevis!
+        dplate = hw_lib.washer(f"pil_detent_plate_{side}", 0.0085, 0.020, 0.002)
+        hw_lib.place(dplate, (x + s * 0.012, py, pz + 0.011), (0, 0, 1))
+        add(f"detent_plate_{side}", f"Folding detent stop plate, {side} (32085)", dplate, "zinc_steel", (s, 0, 0.4), 0.18)
+        dball = hw_lib._uv_sphere(f"pil_ball_{side}", 0.0032, (x + s * 0.018, py, pz - 0.004))
+        add(f"detent_ball_{side}", f"Folding detent steel ball, {side} (92140, 6.35 mm)", dball, "bearing_steel", (s, 0, -0.4), 0.20)
+        dspr = hw_lib.coil_spring(f"pil_dspr_{side}", 0.0055, 0.0009, 0.012, 5)
+        hw_lib.place(dspr, (x + s * 0.021, py, pz - 0.004), (s, 0, 0))
+        add(f"detent_spring_{side}", f"Detent compression spring, {side} (92145A)", dspr, "spring_steel", (s, 0, -0.4), 0.24)
 
 
 def _pedal(name, s, tip_y, tip_z):

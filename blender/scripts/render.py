@@ -47,7 +47,7 @@ def main():
     built = pipeline.build(test=args.test, only=only)
     studio.setup(engine=args.engine, samples=args.samples)
 
-    for name in [v for v in args.views.split(",") if v]:
+    for name in [v for v in args.views.split(",") if v and v != "none"]:
         if name not in studio.VIEWS:
             raise ValueError(f"Unknown view {name!r}; known: {list(studio.VIEWS)}")
         print(f"[kv650] rendered {studio.render_view(name, args.out)}")

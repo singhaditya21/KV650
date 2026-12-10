@@ -6,7 +6,32 @@
       "location": [-10.0, 0.0684, 0.7219],
       "target": [0.0, 0.0684, 0.7219],
       "ortho_scale": 2.6364,
-      "notes": "Circle fits to the tyre edges in the 1440x1000 photo: front axle (1143.8, 730.7) px, radius 164.1 px; rear axle (370.9, 722.2) px, radius 171.6 px. With the 1415 mm wheelbase that is 546.2 px/m, and both tyre radii agree with the official tyre sizes within 1%, so the photo is close to a true side elevation."
+      "notes": "Circle fits to the tyre edges in the 1440x1000 photo: front axle (1143.8, 730.7) px, radius 164.1 px; rear axle (370.9, 722.2) px, radius 171.6 px (546.2 px/m)."
+    },
+    {
+      "name": "side_right_2027",
+      "photo": "photos/kaw_side_right_studio_2027_green.jpg",
+      "location": [-10.0, 0.0701, 0.7353],
+      "target": [0.0, 0.0701, 0.7353],
+      "ortho_scale": 2.4468,
+      "notes": "2027 Candy Lime Green 1920x1441 right elevation: rear axle (459.8, 1060.2) px, front axle (1570.2, 1054.6) px, wheelbase 1110.4 px = 784.7 px/m."
+    },
+    {
+      "name": "side_left_2027",
+      "photo": "photos/kaw_side_left_studio_2027_green.jpg",
+      "location": [10.0, 0.0711, 0.7309],
+      "target": [0.0, 0.0711, 0.7309],
+      "ortho_scale": 2.4475,
+      "notes": "2027 Candy Lime Green 1920x1441 left elevation: front axle (349.2, 1054.3) px, rear axle (1459.2, 1053.5) px, wheelbase 1110.0 px = 784.5 px/m."
+    },
+    {
+      "name": "three_quarter_front_right_2027",
+      "photo": "photos/kaw_3q_front_right_studio_2027_green.jpg",
+      "location": [-4.8009, -2.7332, 0.6901],
+      "target": [0.0, 0.0162, 0.7134],
+      "lens": 85.0,
+      "sensor_width": 36.0,
+      "notes": "2027 Candy Lime Green 1920x1441 front-right three-quarter studio perspective calibrated from front/rear tyre contact patches and leading/trailing arcs."
     }
   ]
 }
