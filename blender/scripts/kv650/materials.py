@@ -140,7 +140,8 @@ def led(name, color_hex, strength=30.0):
 # Base library. Colours are sRGB hex; values are starting points to tune
 # against reference photos.
 _LIBRARY = {
-    "chrome": dict(color=srgb("#f2f2f2"), metallic=1.0, roughness=0.04),
+    # Polished rather than a perfect mirror: a mirror turns the key light into a bloom-blown point.
+    "chrome": dict(color=srgb("#f2f2f2"), metallic=1.0, roughness=0.10),
     "polished_aluminium": dict(color=srgb("#e6e8ea"), metallic=1.0, roughness=0.12),
     "brushed_aluminium": dict(color=srgb("#d4d6d8"), metallic=1.0, roughness=0.3, anisotropy=0.7),
     "cast_aluminium": dict(color=srgb("#b9bbbd"), metallic=1.0, roughness=0.55),
@@ -175,10 +176,10 @@ _LIBRARY = {
     "mirror_glass": dict(color=srgb("#dfe3e6"), metallic=1.0, roughness=0.01),
     "switch_red": dict(color=srgb("#c8102e"), roughness=0.4),
     "lens_amber": dict(color=srgb("#ff9a1f"), roughness=0.08, ior=1.49, transmission=0.85),
-    # Heat-tinted stainless headers. Thin-film thickness picked from Cycles swatches
-    # (60-150 nm) to match the bronze headers in the studio photos; 300+ nm turns pink.
-    "heat_blued_steel": dict(color=srgb("#857560"), metallic=1.0, roughness=0.42,
-                             thin_film=126.0, thin_film_ior=1.9),
+    # Heat-tinted stainless headers: a bronze-tinted metal. Thin film was tried
+    # (Cycles swatches 60-150 nm) but renders teal in Three.js, so the tint lives
+    # in the base colour, which every renderer shows the same way.
+    "heat_blued_steel": dict(color=srgb("#8d7356"), metallic=1.0, roughness=0.40),
 }
 
 

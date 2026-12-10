@@ -1,0 +1,121 @@
+// UI wiring: parts list, info card, toolbar.
+import { Viewer, CAMERAS } from './viewer.js';
+
+const SYSTEMS = {
+  'SYS-A': 'Frame and chassis',
+  'SYS-B': 'Suspension and steering',
+  'SYS-C': 'Wheels and brakes',
+  'SYS-D': 'Engine and drivetrain',
+  'SYS-E': 'Bodywork and lighting',
+  'SYS-F': 'Controls and electrics',
+};
+
+// Extras shown in the card, in order, with readable labels. Others follow.
+const LABELS = {
+  spec: 'Spec', material: 'Material', travel_mm: 'Travel (mm)', bore_mm: 'Bore (mm)', stroke_mm: 'Stroke (mm)',
+  teeth: 'Teeth', ratios: 'Gear pairs', length_mm: 'Length (mm)', outer_diameter_mm: 'Outer diameter (mm)',
+  capacity_l: 'Capacity (L)', seat_height_mm: 'Seat height (mm)', note: 'Note',
+};
+// 'name' is added by Three's GLTFLoader (the node's original name) and repeats the code.
+const HIDDEN = new Set(['bom_code', 'system', 'title', 'explode_dir', 'explode_dist', 'assumed', 'name']);
+
+const viewer = new Viewer(document.getElementById('viewport'));
+const status = document.getElementById('status');
+const list = document.getElementById('parts');
+const card = document.getElementById('card');
+const search = document.getElementById('search');
+
+const cams = document.getElementById('cameras');
+for (const name of Object.keys(CAMERAS)) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.textContent = name;
+  b.addEventListener('click', () => viewer.view(name));
+  cams.appendChild(b);
+}
+document.getElementById('explode').addEventListener('input', (e) => viewer.setExplode(Number(e.target.value)));
+document.getElementById('cutaway').addEventListener('change', (e) => viewer.setCutaway(e.target.checked));
+document.getElementById('ao').addEventListener('change', (e) => viewer.setAO(e.target.checked));
+
+function label(key) {
+  return LABELS[key] || key.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+function showCard(x) {
+  if (!x) {
+    card.hidden = true;
+    return;
+  }
+  const rank = (k) => (k in LABELS ? Object.keys(LABELS).indexOf(k) : 99);
+  const rows = Object.keys(x)
+    .filter((k) => !HIDDEN.has(k))
+    .sort((a, b) => rank(a) - rank(b))
+    .map((k) => `<dt>${escapeHtml(label(k))}</dt><dd>${escapeHtml(x[k])}</dd>`)
+    .join('');
+  const assumed = x.assumed ? `<dl class="assumed"><dt>Estimated</dt><dd>${escapeHtml(x.assumed)}</dd></dl>` : '';
+  card.innerHTML = `<button class="close" type="button" aria-label="Close">×</button>
+    <h2>${escapeHtml(x.title)}</h2>
+    <div class="code">${escapeHtml(x.bom_code)} · ${escapeHtml(SYSTEMS[x.system] || x.system)}</div>
+    <dl>${rows}</dl>${assumed}`;
+  card.querySelector('.close').addEventListener('click', () => viewer.select(null));
+  card.hidden = false;
+}
+
+function buildList(parts) {
+  const bySystem = new Map();
+  for (const [code, p] of parts) {
+    const sys = p.extras.system;
+    if (!bySystem.has(sys)) bySystem.set(sys, []);
+    bySystem.get(sys).push([code, p.extras.title]);
+  }
+  list.innerHTML = '';
+  for (const sys of Object.keys(SYSTEMS)) {
+    const items = (bySystem.get(sys) || []).sort();
+    if (!items.length) continue;
+    const det = document.createElement('details');
+    det.open = true;
+    det.innerHTML = `<summary>${escapeHtml(SYSTEMS[sys])} <span class="count">${items.length}</span></summary>`;
+    for (const [code, title] of items) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.dataset.code = code;
+      b.dataset.search = `${code} ${title}`.toLowerCase();
+      b.textContent = title;
+      b.addEventListener('click', () => viewer.select(code, { frame: true }));
+      det.appendChild(b);
+    }
+    list.appendChild(det);
+  }
+}
+
+search.addEventListener('input', () => {
+  const q = search.value.trim().toLowerCase();
+  for (const b of list.querySelectorAll('button')) b.hidden = q && !b.dataset.search.includes(q);
+  for (const d of list.querySelectorAll('details')) {
+    d.hidden = ![...d.querySelectorAll('button')].some((b) => !b.hidden);
+  }
+});
+
+viewer.on('select', (x) => {
+  showCard(x);
+  for (const b of list.querySelectorAll('button')) {
+    const on = !!x && b.dataset.code === x.bom_code;
+    b.setAttribute('aria-current', String(on));
+    if (on) b.scrollIntoView({ block: 'nearest' });
+  }
+});
+
+viewer
+  .load('./models/kv650.glb', (f) => { status.textContent = `Loading model… ${Math.round(f * 100)}%`; })
+  .then((parts) => {
+    buildList(parts);
+    status.textContent = `${parts.size} parts`;
+  })
+  .catch((err) => {
+    status.textContent = `Couldn't load the model: ${err.message}`;
+    console.error(err);
+  });

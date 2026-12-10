@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>KV650 Visualizer</title>
+    <link rel="stylesheet" href="./src/style.css" />
+  </head>
+  <body>
+    <div id="app">
+      <aside id="sidebar">
+        <header>
+          <h1>KV650</h1>
+          <p class="sub">Versys 650 engineering visualizer</p>
+        </header>
+        <input id="search" type="search" placeholder="Search parts" autocomplete="off" />
+        <nav id="parts" aria-label="Parts"></nav>
+      </aside>
+      <main id="stage">
+        <div id="viewport"></div>
+        <div id="toolbar" role="toolbar" aria-label="View">
+          <div class="group" id="cameras"></div>
+          <label class="slider">Explode <input id="explode" type="range" min="0" max="1" step="0.01" value="0" /></label>
+          <label class="toggle"><input id="cutaway" type="checkbox" /> Cutaway</label>
+          <label class="toggle"><input id="ao" type="checkbox" checked /> Ambient occlusion</label>
+        </div>
+        <section id="card" hidden aria-live="polite"></section>
+        <div id="status">Loading model…</div>
+      </main>
+    </div>
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>
