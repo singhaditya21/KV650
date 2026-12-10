@@ -24,9 +24,10 @@ const HIDDEN = new Set(['bom_code', 'system', 'title', 'explode_dir', 'explode_d
   'small_end', 'shock_lower_mount', 'slide_axis_gltf', 'lift_axis_gltf', 'rotation_axis', 'steers',
   'accessory', 'requires']);
 
-// In development the model is rebuilt in place, so skip the browser cache (a 304 can hand back
-// a stale copy). Production builds should get a hashed or versioned URL when deployed.
-const MODEL_URL = `./models/kv650.glb${import.meta.env.DEV ? `?t=${Date.now()}` : ''}`;
+// The model URL carries a version so a cached copy is never reused after the model changes:
+// a content hash in builds (see vite.config.js), and a timestamp in development, where the
+// model is rebuilt in place (a 304 there once handed back a stale copy).
+const MODEL_URL = `./models/kv650.glb?v=${import.meta.env.DEV ? Date.now() : __MODEL_VERSION__}`;
 
 const viewer = new Viewer(document.getElementById('viewport'));
 if (import.meta.env.DEV) window.kv650 = viewer;   // console access for checks during development

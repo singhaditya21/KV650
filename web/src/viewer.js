@@ -50,7 +50,7 @@ export class Viewer {
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.0;
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.type = THREE.PCFShadowMap;          // PCFSoftShadowMap was removed in three r18x; PCF is its replacement
     container.appendChild(renderer.domElement);
     this.renderer = renderer;
 

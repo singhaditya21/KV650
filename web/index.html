@@ -4,6 +4,9 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>KV650 Visualizer</title>
+    <meta name="description" content="An unofficial 3D configurator and engineering visualizer for the Kawasaki Versys 650, modelled from scratch in Blender and rendered with Three.js." />
+    <meta name="theme-color" content="#2f7d4f" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232f7d4f'/%3E%3Ccircle cx='9' cy='20' r='5' fill='none' stroke='white' stroke-width='2.4'/%3E%3Ccircle cx='23' cy='20' r='5' fill='none' stroke='white' stroke-width='2.4'/%3E%3Cpath d='M9 20 14 12h6l3 8' fill='none' stroke='white' stroke-width='2.4' stroke-linejoin='round'/%3E%3C/svg%3E" />
     <link rel="stylesheet" href="./src/style.css" />
   </head>
   <body>
@@ -22,6 +25,11 @@
           <input id="search" type="search" placeholder="Search parts" autocomplete="off" />
           <nav id="parts" aria-label="Parts"></nav>
         </div>
+        <footer id="about">
+          Unofficial personal project, not affiliated with or endorsed by Kawasaki. Specs and prices are reference
+          values to check against official sources.
+          <a href="https://github.com/singhaditya21/KV650" target="_blank" rel="noopener">Source on GitHub</a>
+        </footer>
       </aside>
       <main id="stage">
         <div id="viewport"></div>
