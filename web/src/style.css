@@ -37,6 +37,19 @@ html, body { margin: 0; height: 100%; background: var(--bg); }
 #sidebar header { padding: 14px 16px 10px; border-bottom: 1px solid var(--line); }
 .title-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 #sidebar h1 { margin: 0; font-size: 20px; letter-spacing: 0.04em; }
+.export-btns { display: flex; gap: 5px; }
+.export-btns button {
+  border: 1px solid var(--line);
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-radius: 5px;
+  padding: 3px 7px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.export-btns button:hover { border-color: var(--accent); filter: brightness(1.06); }
 .badge {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 11px;
@@ -434,13 +447,13 @@ html, body { margin: 0; height: 100%; background: var(--bg); }
 #card .src-schedule { background: var(--bg); color: var(--muted); }
 #card .svc-note { color: var(--muted); font-size: 11px; margin: 8px 0 0; line-height: 1.35; }
 
-/* 3D Vernier Caliper Readout Banner & CAD Overlay Layer */
+/* 3D Vernier Caliper Readout Banner, Guided Workshop Procedure Card & CAD Overlay Layer */
 #caliper-hud {
   position: absolute;
   top: 138px;
   left: 274px;
-  min-width: 245px;
-  max-width: 340px;
+  min-width: 275px;
+  max-width: 365px;
   padding: 8px 11px;
   background: color-mix(in srgb, var(--panel) 92%, transparent);
   backdrop-filter: blur(8px);
@@ -450,7 +463,41 @@ html, body { margin: 0; height: 100%; background: var(--bg); }
   z-index: 3;
   box-shadow: 0 4px 16px rgb(0 0 0 / 0.14);
 }
-#caliper-hud[hidden] { display: none; }
+#caliper-hud[hidden], #procedure-hud[hidden] { display: none; }
+.caliper-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 6px;
+  padding-bottom: 5px;
+  border-bottom: 1px solid var(--line);
+}
+.caliper-toolbar button {
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--muted);
+  border-radius: 5px;
+  padding: 2px 6px;
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+.caliper-toolbar button:hover { border-color: #f59e0b; color: var(--ink); }
+.caliper-toolbar button[aria-pressed="true"] {
+  background: color-mix(in srgb, #f59e0b 18%, var(--panel));
+  color: #d97706;
+  border-color: #f59e0b;
+  font-weight: 700;
+}
+.snap-chk {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 11px;
+  color: var(--muted);
+  margin: 0 2px;
+}
+.snap-chk input { accent-color: #f59e0b; margin: 0; }
 .caliper-main { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 #caliper-dist {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -458,17 +505,6 @@ html, body { margin: 0; height: 100%; background: var(--bg); }
   font-weight: 700;
   color: #d97706;
 }
-#caliper-clear {
-  border: 1px solid var(--line);
-  background: var(--panel);
-  color: var(--muted);
-  border-radius: 5px;
-  padding: 2px 7px;
-  font: inherit;
-  font-size: 11px;
-  cursor: pointer;
-}
-#caliper-clear:hover { border-color: #f59e0b; color: var(--ink); }
 .caliper-sub {
   margin-top: 3px;
   color: var(--muted);
@@ -476,6 +512,66 @@ html, body { margin: 0; height: 100%; background: var(--bg); }
   font-size: 11px;
   line-height: 1.35;
 }
+
+.pinned-dim-tag {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform: translate(-50%, -140%);
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: #065f46;
+  color: #ecfdf5;
+  border: 1px solid #34d399;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.3);
+}
+.pinned-dim-tag[hidden] { display: none; }
+
+#procedure-hud {
+  position: absolute;
+  bottom: 74px;
+  left: 274px;
+  width: min(390px, calc(100% - 290px));
+  padding: 11px 13px;
+  background: color-mix(in srgb, var(--panel) 94%, transparent);
+  backdrop-filter: blur(10px);
+  border: 1.5px solid var(--accent);
+  border-radius: 10px;
+  font-size: 12.5px;
+  z-index: 3;
+  box-shadow: 0 6px 22px rgb(0 0 0 / 0.18);
+}
+.proc-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 5px; }
+.close-sm { border: 0; background: none; color: var(--muted); font-size: 17px; cursor: pointer; padding: 0 4px; }
+#procedure-hud h3 { margin: 0 0 4px; font-size: 14px; }
+.proc-detail { margin: 0 0 7px; color: var(--muted); font-size: 12px; line-height: 1.4; }
+.proc-tool {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--accent);
+  background: var(--accent-soft);
+  padding: 4px 7px;
+  border-radius: 5px;
+  margin-bottom: 8px;
+}
+.proc-actions { display: flex; gap: 6px; }
+.proc-actions button {
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--ink);
+  border-radius: 6px;
+  padding: 4px 10px;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.proc-actions button:hover { border-color: var(--accent); }
+.proc-actions button:disabled { opacity: 0.42; cursor: default; }
 
 #cad-overlay {
   position: absolute;

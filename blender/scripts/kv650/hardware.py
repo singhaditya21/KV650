@@ -70,6 +70,41 @@ def _hex_radius(af, theta):
     return (0.5 * af) / math.cos(sector)
 
 
+def tapped_bore_cutter(name, d, depth, pitch=None, through=False, countersink=True, segments=22):
+    """Manifold solid-of-revolution cutter for a female tapped metric hole along -Z from z = 0.
+
+    Produces a 45-deg mouth countersink at z = 0, internal 60-deg ISO V-thread ridges between
+    tap-drill minor radius and major root radius at exact metric pitch, and a 118-deg conical
+    drill-point bottom on blind bores (or clean exit plug on through-bores).
+    """
+    p_std, _, _ = metric_spec(d)
+    P = pitch or p_std
+    r_maj = 0.5 * d + 0.00008
+    r_min = max(0.24 * d, r_maj - 0.52 * P)
+    r_cs = (r_maj + 0.55 * P) if countersink else r_maj
+
+    prof = [(0.0, 0.0025), (r_cs, 0.0025), (r_cs, 0.0)]
+    z_cur = -(r_cs - r_min)
+    prof.append((r_min, z_cur))
+
+    z_end = -depth + (0.0004 if through else max(0.6 * P, r_min * 0.60))
+    turns = max(2, min(14, int((z_cur - z_end) / P)))
+    for k in range(turns):
+        z0 = z_cur - k * P
+        if z0 - 0.88 * P <= z_end:
+            break
+        prof.append((r_maj, z0 - 0.36 * P))
+        prof.append((r_maj, z0 - 0.50 * P))
+        prof.append((r_min, z0 - 0.86 * P))
+
+    if through:
+        prof.extend([(r_min, -depth), (r_cs, -depth - 0.0025), (0.0, -depth - 0.0025)])
+    else:
+        tip_cone = r_min * 0.58
+        prof.extend([(r_min, -depth + tip_cone), (0.0, -depth)])
+    return _revolve(name, prof, segments=segments)
+
+
 # ---------------------------------------------------------------- helical metric threads
 
 

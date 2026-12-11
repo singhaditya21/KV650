@@ -36,12 +36,17 @@ const REAR_UNSPRUNG = ['SYS-A_02_swingarm', 'SYS-A_04_chain_adjusters', 'SYS-A_0
   'SYS-C_09_rear_tyre', 'SYS-C_10_rear_disc', 'SYS-C_11_rear_caliper', 'SYS-C_12_rear_axle', 'SYS-D_11_rear_sprocket'];
 const REAR_SPINS = ['SYS-C_08_rear_wheel', 'SYS-C_09_rear_tyre', 'SYS-C_10_rear_disc', 'SYS-D_11_rear_sprocket'];
 
-// 6-speed shift cam drum target index angles (deg) & fork axial throws (metres along +X) for gears [N, 1..6].
+// 6-speed shift cam drum target index angles (deg) & fork + sliding dog-gear axial throws (metres along +X) for gears [N, 1..6].
 const DRUM_ANGLES_DEG = [0, 36, 90, 144, 198, 252, 306];
 const FORK_THROWS_M = {
   'SYS-D_37-03_mainshaft_fork_3_4': [0, 0, 0, -0.0052, 0.0052, 0, 0],
   'SYS-D_37-04_counter_fork_5': [0, 0.0055, 0, 0, 0, -0.0055, 0],
   'SYS-D_37-05_counter_fork_6': [0, 0, -0.0055, 0, 0, 0, 0.0055],
+  // Sliding constant-mesh dog gears coupled directly to the 3 selector fork crescents:
+  'SYS-D_32-04_main_gear_3': [0, 0, 0, -0.0052, 0, 0, 0],
+  'SYS-D_32-05_main_gear_4': [0, 0, 0, 0, 0.0052, 0, 0],
+  'SYS-D_33-06_counter_gear_5': [0, 0.0055, 0, 0, 0, -0.0055, 0],
+  'SYS-D_33-03_counter_gear_6': [0, 0, -0.0055, 0, 0, 0, 0.0055],
 };
 const WINDSCREEN_AXIS = new THREE.Vector3(0, 0.878, -0.478).normalize();
 const WINDSCREEN_MOVING = [
@@ -55,15 +60,16 @@ const SIDESTAND_AXIS = new THREE.Vector3(0.95, 0.0, -0.31).normalize();
 const SIDESTAND_MOVING = [
   'SYS-F_14-01_forged_side_stand', 'SYS-F_14-05_outer_return_spring', 'SYS-F_14-06_inner_return_spring',
 ];
+const Y_UP = new THREE.Vector3(0, 1, 0);
 
 export class Rig {
   constructor(parts) {
     this.parts = parts;
     this.state = {
       crank: 0, rpm: 1200, gear: 0, running: false, timeScale: 0.02,
-      front: 0, rear: 0, steer: 0, windscreen: 0, sideStand: 0,
+      front: 0, rear: 0, steer: 0, windscreen: 0, sideStand: 0, clutch: 0, brake: 0,
     };
-    this.slewed = { drumDeg: 0, forks: {}, windscreenM: 0, standDeg: 0 };
+    this.slewed = { drumDeg: 0, forks: {}, windscreenM: 0, standDeg: 0, clutch: 0, brake: 0 };
     this.poses = null;
     this.engine = { rpm: 0, mode: 'off', t: 0, load: 0, combustion: false, cutUntil: 0 };
     this.cooling = { temp: AMBIENT_C, fanOn: false, fanSpeed: 0, fanAngle: 0 };
@@ -139,7 +145,12 @@ export class Rig {
     this.drumC = parts.has('SYS-D_36_shift_drum') ? pos('SYS-D_36_shift_drum') : null;
     this.oilPumpC = parts.has('SYS-D_38_oil_pump') ? pos('SYS-D_38_oil_pump') : null;
     this.sideStandC = parts.has('SYS-F_14_side_stand') ? pos('SYS-F_14_side_stand') : null;
+    this.clutchLeverPiv = parts.has('SYS-F_05-09_lever_pivot_bolt') ? pos('SYS-F_05-09_lever_pivot_bolt') : null;
+    this.brakeLeverPiv = parts.has('SYS-F_04-10_lever_pivot_bolt') ? pos('SYS-F_04-10_lever_pivot_bolt') : null;
+    this.brakePedalPiv = parts.has('SYS-F_12_brake_pedal') ? pos('SYS-F_12_brake_pedal') : null;
+    this.clutchArmPiv = parts.has('SYS-D_05-28_clutch_release_arm') ? pos('SYS-D_05-28_clutch_release_arm') : null;
     this.wheelAngle = { front: 0, rear: 0 };
+    this.counterAngle = 0;
   }
 
   // Valve lift (m) for a cylinder at a crank angle: follows the cam lobe profile.
@@ -158,7 +169,8 @@ export class Rig {
   readouts() {
     const s = this.state;
     const e = this.engine;
-    const wheelRpm = s.gear ? e.rpm / this.primary / this.gears[s.gear] / this.final : 0;
+    const engage = Math.max(0, 1 - (this.slewed?.clutch || 0) * 1.15);
+    const wheelRpm = (s.gear && engage > 0.02) ? (e.rpm * engage) / this.primary / this.gears[s.gear] / this.final : 0;
     const c = this.cooling;
     return { rpm: e.rpm, gear: s.gear, kmh: wheelRpm * 2 * Math.PI * this.rearR * 60 / 1000, mode: e.mode,
       coolant: c.temp, fanOn: c.fanOn };
@@ -225,11 +237,18 @@ export class Rig {
     this._engineStep(dt);
     this._coolingStep(dt);
     if (this.fan) this.cooling.fanAngle += this.cooling.fanSpeed * (this.fan.rpm / 60) * 2 * Math.PI * dt * s.timeScale;
+    const slewFast = Math.min(1, dt * 14);
+    this.slewed.clutch += ((s.clutch || 0) - this.slewed.clutch) * slewFast;
+    this.slewed.brake += ((s.brake || 0) - this.slewed.brake) * slewFast;
+    const engage = Math.max(0, 1 - this.slewed.clutch * 1.15);
+
     if (this.engine.rpm > 0) {
       const dTheta = (this.engine.rpm / 60) * 360 * dt * s.timeScale;       // degrees
       s.crank = (s.crank + dTheta) % 7200;
-      if (s.gear) {
-        const wheelDeg = dTheta / this.primary / this.gears[s.gear] / this.final;
+      if (s.gear && engage > 0.02) {
+        const counterDeg = (dTheta * engage) / this.primary / this.gears[s.gear];
+        this.counterAngle += counterDeg * DEG;
+        const wheelDeg = counterDeg / this.final;
         this.wheelAngle.rear += wheelDeg * DEG;
         this.wheelAngle.front += wheelDeg * DEG * (this.rearR / this.frontR);
       }
@@ -262,9 +281,8 @@ export class Rig {
     m.set('SYS-D_31_clutch', rotAbout(clutchC, X, mainAngle));
     m.set('SYS-D_32_mainshaft', rotAbout(clutchC, X, mainAngle));
     const outC = pos('SYS-D_33_countershaft');
-    const counter = s.gear ? th / this.primary / this.gears[s.gear] : 0;
-    m.set('SYS-D_33_countershaft', rotAbout(outC, X, counter));
-    m.set('SYS-D_10_front_sprocket', rotAbout(outC, X, counter));
+    m.set('SYS-D_33_countershaft', rotAbout(outC, X, this.counterAngle));
+    m.set('SYS-D_10_front_sprocket', rotAbout(outC, X, this.counterAngle));
     m.set('SYS-D_34_balancer', rotAbout(pos('SYS-D_34_balancer'), X, -th));
     if (this.fan) m.set(FAN_ROTOR, rotAbout(this.fan.centre, this.fan.axis, this.cooling.fanAngle));
 
@@ -303,6 +321,40 @@ export class Rig {
     if (this.sideStandC && Math.abs(this.slewed.standDeg) > 0.02) {
       const R_stand = rotAbout(this.sideStandC, SIDESTAND_AXIS, this.slewed.standDeg * DEG);
       for (const c of SIDESTAND_MOVING) m.set(c, R_stand);
+    }
+
+    // Clutch actuation: handlebar lever squeeze -> release arm rotation -> mushroom pull-rod & pressure-plate lift!
+    if (this.slewed.clutch > 1e-3) {
+      const cl = this.slewed.clutch;
+      const steerPiv = pos('SYS-F_05_clutch_lever');
+      if (this.clutchLeverPiv) {
+        const localPiv = this.clutchLeverPiv.clone().sub(steerPiv);
+        m.set('SYS-F_05-07_clutch_lever_blade', rotAbout(localPiv, Y_UP, cl * 18 * DEG));
+      }
+      if (this.clutchArmPiv) {
+        const coverPiv = pos('SYS-D_05_clutch_cover');
+        m.set('SYS-D_05-28_clutch_release_arm', rotAbout(this.clutchArmPiv.clone().sub(coverPiv), Y_UP, -cl * 24 * DEG));
+      }
+      const liftX = move(new THREE.Vector3(-0.0024 * cl, 0, 0));
+      m.set('SYS-D_31-19_pressure_plate', liftX);
+      m.set('SYS-D_31-30_release_ball_bearing', liftX);
+      m.set('SYS-D_31-31_release_pull_rod', liftX);
+    }
+
+    // Front & rear brake actuation: hand lever squeeze, foot pedal depression & high-intensity LED stop lamp!
+    if (this.slewed.brake > 1e-3) {
+      const br = this.slewed.brake;
+      const fmcPiv = pos('SYS-F_04_front_brake_master');
+      if (this.brakeLeverPiv) {
+        m.set('SYS-F_04-08_brake_lever_blade', rotAbout(this.brakeLeverPiv.clone().sub(fmcPiv), Y_UP, -br * 15 * DEG));
+      }
+      if (this.brakePedalPiv) {
+        m.set('SYS-F_12-01_forged_brake_pedal', rotAbout(new THREE.Vector3(0, 0, 0), X, -br * 13 * DEG));
+      }
+    }
+    const tailLed = this.parts.get('SYS-E_11-02_led_emitter_board')?.meshes?.[0]?.material;
+    if (tailLed && tailLed.emissiveIntensity !== undefined) {
+      tailLed.emissiveIntensity = s.running ? (1.4 + 2.8 * this.slewed.brake) : (2.8 * this.slewed.brake);
     }
 
     // Rear suspension: the swingarm turns about its pivot so the axle rises by the travel.

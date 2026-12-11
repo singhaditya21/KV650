@@ -676,17 +676,23 @@ def _rear_disc():
     name = "rear_disc"
     x = -REAR_DISC_OFFSET
     petals = 20
-    disc = _plate(f"{name}_rotor", lambda t: 0.034, _petal(0.125, 0.004, petals), x, DISC_THICKNESS,
-                  segments=petals * 12, rings=6)
-    holes = []
+    outer_ring = _plate(f"{name}_track", lambda t: 0.080, _petal(0.125, 0.004, petals), x, DISC_THICKNESS,
+                        segments=petals * 12, rings=4)
+    track_holes = []
     for p in range(petals):
         t0 = 2 * math.pi * p / petals
-        holes += [(0.1020, t0, 0.0062), (0.1140, t0 + math.radians(4.5), 0.0055)]
-    for k in range(8):
-        holes.append((0.0745, 2 * math.pi * (k + 0.5) / 8, 0.0165))
-    for b in range(5):
-        holes.append((0.050, 2 * math.pi * b / 5, 0.0085))
-    geom.boolean_difference(disc, _hole_cutters(name, x, holes, DISC_THICKNESS))
+        track_holes += [(0.1020, t0, 0.0062), (0.1140, t0 + math.radians(4.5), 0.0055)]
+    geom.boolean_difference(outer_ring, _hole_cutters(f"{name}_tr", x, track_holes, DISC_THICKNESS))
+    geom.material(outer_ring, materials.get("disc_steel"))
+
+    inner_hub = _plate(f"{name}_hub_spider", lambda t: 0.034, lambda t: 0.0815, x, DISC_THICKNESS * 0.94,
+                       segments=80, rings=3)
+    hub_holes = [(0.0645, 2 * math.pi * (k + 0.5) / 8, 0.0145) for k in range(8)]
+    hub_holes += [(0.050, 2 * math.pi * b / 5, 0.0085) for b in range(5)]
+    geom.boolean_difference(inner_hub, _hole_cutters(f"{name}_hb", x, hub_holes, DISC_THICKNESS))
+    geom.material(inner_hub, materials.get("black_anodised"))
+
+    disc = geom.join([outer_ring, inner_hub], f"{name}_rotor")
     geom.transform(disc, location=refs.REAR_AXLE)
     geom.smooth(disc, 30)
 
@@ -694,9 +700,9 @@ def _rear_disc():
     asm = parts.register_assembly(
         SYSTEM, 10, name, "Rear brake disc & ABS encoder assembly", pivot=refs.REAR_AXLE,
         explode_dir=(-1, 0, 0), explode_dist=0.18,
-        spec="250 mm stainless petal rotor, 48-slot Bosch ABS tone ring and 5 x M8 Allen bolts")
-    parts.register_component(asm, 1, "rotor", "Rear petal brake rotor (250 x 5 mm stainless)",
-                             disc, materials.get("disc_steel"), pivot=refs.REAR_AXLE,
+        spec="250 mm two-tone stainless petal rotor, 48-slot Bosch ABS tone ring and 5 x M8 Allen bolts")
+    parts.register_component(asm, 1, "rotor", "Rear petal brake rotor (250 x 5 mm stainless w/ black inner hub)",
+                             disc, None, pivot=refs.REAR_AXLE,
                              explode_dir=(-1, 0, 0), explode_dist=0.06)
 
     tone = _abs_tone_ring("rear_abs_ring", x - 0.0038, 0.041, 0.064, slots=48)

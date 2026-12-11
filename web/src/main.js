@@ -1,6 +1,8 @@
 // Engineering BOM explorer, 100x macro scale HUD, component inspection card and dyno wiring.
 import { Viewer, CAMERAS } from './viewer.js';
 import { EngineAudio } from './audio/engine-audio.js';
+import { ProcedureRunner } from './procedures.js';
+import { exportBlueprintSheet, exportBomCsv } from './export.js';
 import SERVICE from './data/service.json';
 
 const SYSTEMS = {
@@ -56,6 +58,21 @@ const sectionAxisSelect = document.getElementById('section-axis');
 const sectionPosInput = document.getElementById('section-pos');
 const sectionMmEl = document.getElementById('section-mm');
 const sectionFlipBtn = document.getElementById('section-flip');
+const measDistBtn = document.getElementById('meas-dist');
+const measAngleBtn = document.getElementById('meas-angle');
+const measSnapInput = document.getElementById('meas-snap');
+const procedureSelect = document.getElementById('procedure-select');
+const procedureHud = document.getElementById('procedure-hud');
+const procStepBadge = document.getElementById('proc-step-badge');
+const procTitle = document.getElementById('proc-title');
+const procDetail = document.getElementById('proc-detail');
+const procTool = document.getElementById('proc-tool');
+const procPrevBtn = document.getElementById('proc-prev');
+const procNextBtn = document.getElementById('proc-next');
+
+// 1-Click Engineering Blueprint PNG & Hierarchical BOM CSV Exporters
+document.getElementById('export-blueprint').addEventListener('click', () => exportBlueprintSheet(viewer, SERVICE));
+document.getElementById('export-csv').addEventListener('click', () => exportBomCsv(viewer, SERVICE));
 
 let activeFilter = 'all';
 let allExpanded = false;
@@ -122,21 +139,86 @@ function toggleMeasure(force) {
   measureBtn.setAttribute('aria-pressed', String(next));
 }
 measureBtn.addEventListener('click', () => toggleMeasure());
-document.getElementById('caliper-clear').addEventListener('click', () => viewer.cad.clearMeasurement());
+measDistBtn.addEventListener('click', () => {
+  viewer.cad.setMeasureMode('dist');
+  measDistBtn.setAttribute('aria-pressed', 'true');
+  measAngleBtn.setAttribute('aria-pressed', 'false');
+});
+measAngleBtn.addEventListener('click', () => {
+  viewer.cad.setMeasureMode('angle');
+  measDistBtn.setAttribute('aria-pressed', 'false');
+  measAngleBtn.setAttribute('aria-pressed', 'true');
+});
+measSnapInput.addEventListener('change', (e) => viewer.cad.setSnapEnabled(e.target.checked));
+document.getElementById('caliper-pin').addEventListener('click', () => viewer.cad.pinCurrentMeasurement());
+document.getElementById('caliper-clear').addEventListener('click', () => viewer.cad.clearMeasurement(true));
 
 viewer.cad.onMeasureChange = (m) => {
-  caliperHud.hidden = !m.active && m.count === 0;
+  caliperHud.hidden = !m.active && m.count === 0 && !m.pinnedCount;
+  const fmt = (v) => (Math.abs(v) < 100 ? v.toFixed(2) : v.toFixed(1));
   if (m.count === 0) {
-    caliperDist.textContent = 'Measure mode';
-    caliperDelta.textContent = 'Click Point A on any visible or sectioned 3D surface';
+    caliperDist.textContent = m.mode === 'angle' ? '3-Pt Protractor ∠' : 'Vernier Caliper';
+    caliperDelta.textContent = m.mode === 'angle'
+      ? 'Click Point A → Vertex B → Point C to measure 3D angle'
+      : `Click Point A on any surface, bolt, or bore${m.pinnedCount ? ` (${m.pinnedCount} pinned)` : ''}`;
   } else if (m.count === 1) {
-    caliperDist.textContent = `A · ${m.a.code || 'Point A'}`;
-    caliperDelta.textContent = 'Click Point B to measure exact 3D distance in mm';
+    const snapTag = m.a.snapped ? ' [Axis-Snapped]' : '';
+    if (m.mode === 'dist' && m.a.diam) {
+      caliperDist.textContent = `⌀ ${fmt(m.a.diam.mm)} mm`;
+      caliperDelta.textContent = `${m.a.diam.label} on ${m.a.code}${snapTag} · Click B for Pt-Pt span`;
+    } else {
+      caliperDist.textContent = `A · ${m.a.code || 'Point A'}${snapTag}`;
+      caliperDelta.textContent = m.mode === 'angle'
+        ? 'Click Vertex B (apex of angle)'
+        : 'Click Point B to measure exact 3D distance in mm';
+    }
+  } else if (m.mode === 'angle' && m.count === 2) {
+    caliperDist.textContent = `Vertex B · ${m.b.code || 'Apex'}`;
+    caliperDelta.textContent = 'Click Point C to compute ∠ ABC in degrees';
+  } else if (m.mode === 'angle' && m.count === 3) {
+    caliperDist.textContent = `∠ ${m.angleDeg.toFixed(2)}°`;
+    caliperDelta.textContent = `${m.a.code || 'A'} → ${m.b.code || 'B'} → ${m.c.code || 'C'} (click Pin to keep)`;
   } else {
-    const fmt = (v) => (Math.abs(v) < 100 ? v.toFixed(2) : v.toFixed(1));
-    caliperDist.textContent = `${fmt(m.distMm)} mm`;
+    const snapNote = (m.a.snapped || m.b.snapped) ? ' [Snapped]' : '';
+    caliperDist.textContent = `${fmt(m.distMm)} mm${snapNote}`;
     caliperDelta.textContent = `ΔX ${fmt(m.dxMm)} · ΔH ${fmt(m.dyMm)} · ΔL ${fmt(m.dzMm)} mm (${m.a.code || 'A'} → ${m.b.code || 'B'})`;
   }
+};
+
+// Guided Service Manual Workshop Procedures
+const procedures = new ProcedureRunner(viewer);
+procedureSelect.addEventListener('change', (e) => {
+  const id = e.target.value;
+  if (!id) procedures.stop();
+  else procedures.start(id);
+});
+procPrevBtn.addEventListener('click', () => procedures.prev());
+procNextBtn.addEventListener('click', () => procedures.next());
+document.getElementById('proc-zoom100').addEventListener('click', () => viewer.zoomTo(100));
+document.getElementById('proc-close').addEventListener('click', () => {
+  procedureSelect.value = '';
+  procedures.stop();
+});
+procedures.onChange = (st) => {
+  if (!st) {
+    procedureHud.hidden = true;
+    cutawayInput.checked = !!viewer.cutaway;
+    return;
+  }
+  procedureHud.hidden = false;
+  cutawayInput.checked = !!viewer.cutaway;
+  if (viewer.rig) {
+    gearButtons.forEach((b) => {
+      const g = b.textContent === 'N' ? 0 : Number(b.textContent);
+      b.setAttribute('aria-pressed', String(g === viewer.rig.state.gear));
+    });
+  }
+  procStepBadge.textContent = `STEP ${st.stepIndex + 1} / ${st.totalSteps} · ${st.proc.title}`;
+  procTitle.textContent = st.step.title;
+  procDetail.textContent = st.step.detail;
+  procTool.textContent = st.step.tool;
+  procPrevBtn.disabled = st.stepIndex === 0;
+  procNextBtn.disabled = st.stepIndex >= st.totalSteps - 1;
 };
 
 function toggleCallouts(force) {
@@ -236,6 +318,7 @@ const gearButtons = ['N', 1, 2, 3, 4, 5, 6].map((g) => {
   b.addEventListener('click', () => {
     if (!viewer.rig) return;
     viewer.rig.state.gear = g === 'N' ? 0 : g;
+    viewer.markDirty(75);
     gearButtons.forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
   });
   gearsEl.appendChild(b);
@@ -249,6 +332,7 @@ runBtn.addEventListener('click', async () => {
   if (!viewer.rig) return;
   const st = viewer.rig.state;
   st.running = !st.running;
+  viewer.markDirty(90);
   runBtn.setAttribute('aria-pressed', String(st.running));
   if (st.running) {
     try {
@@ -260,14 +344,28 @@ runBtn.addEventListener('click', async () => {
 });
 document.getElementById('sound').addEventListener('change', (e) => audio.setMuted(!e.target.checked));
 document.getElementById('volume').addEventListener('input', (e) => audio.setVolume(Number(e.target.value)));
-const bind = (id, fn) => document.getElementById(id).addEventListener('input', (e) => viewer.rig && fn(Number(e.target.value)));
+const bind = (id, fn) => document.getElementById(id).addEventListener('input', (e) => {
+  if (!viewer.rig) return;
+  fn(Number(e.target.value));
+  viewer.markDirty(75);
+});
 bind('rpm', (v) => { viewer.rig.state.rpm = v; });
+bind('clutch', (v) => { viewer.rig.state.clutch = v; });
+bind('brake', (v) => { viewer.rig.state.brake = v; });
 bind('front', (v) => { viewer.rig.state.front = v / 1000; });
 bind('rear', (v) => { viewer.rig.state.rear = v / 1000; });
 bind('steer', (v) => { viewer.rig.state.steer = v; });
-document.getElementById('slowmo').addEventListener('change', (e) => viewer.rig && (viewer.rig.state.timeScale = Number(e.target.value)));
+document.getElementById('slowmo').addEventListener('change', (e) => {
+  if (viewer.rig) {
+    viewer.rig.state.timeScale = Number(e.target.value);
+    viewer.markDirty(30);
+  }
+});
 document.getElementById('windscreen').addEventListener('change', (e) => {
-  if (viewer.rig) viewer.rig.state.windscreen = Number(e.target.value);
+  if (viewer.rig) {
+    viewer.rig.state.windscreen = Number(e.target.value);
+    viewer.markDirty(75);
+  }
 });
 const standBtn = document.getElementById('sidestand');
 standBtn.addEventListener('click', () => {
@@ -276,6 +374,7 @@ standBtn.addEventListener('click', () => {
   viewer.rig.state.sideStand = next;
   standBtn.setAttribute('aria-pressed', String(!!next));
   standBtn.textContent = next ? 'Stand: Down' : 'Stand: Up';
+  viewer.markDirty(90);
 });
 
 const rpmOut = document.getElementById('rpm-out');

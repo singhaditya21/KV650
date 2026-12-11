@@ -196,8 +196,13 @@ def _crankshaft():
     for k in range(2):
         pin = pin_pos(k)
         x = CYL_X[k]
-        pieces.append(geom.cylinder_between(f"crank_pin_{k}", pin - Vector((0.012, 0, 0)),
-                                            pin + Vector((0.012, 0, 0)), 0.019, segments=28))
+        cpin = geom.cylinder_between(f"crank_pin_{k}", pin - Vector((0.012, 0, 0)),
+                                     pin + Vector((0.012, 0, 0)), 0.019, segments=28)
+        geom.boolean_difference(cpin, [
+            geom.cylinder_between(f"crank_pin_oil_{k}", pin - Vector((0.026, 0, 0)),
+                                  pin + Vector((0.026, 0, 0)), 0.0055, segments=16),
+        ])
+        pieces.append(cpin)
         for side in (-1, 1):
             pieces.append(_web(f"crank_web_{k}_{side}", pin, x + side * 0.0185))
     pieces.append(gear("primary_drive_gear", 42, 0.134 * 42 / 130, 0.014, C, PRIMARY_X))

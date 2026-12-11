@@ -16,7 +16,7 @@ import { Rig } from './rig.js';
 import { Chain } from './chain.js';
 import { FlexCables } from './cables.js';
 import { Dashboard } from './dashboard.js';
-import { CadOverlay } from './cad.js';
+import { CadOverlay, SectionStencilPass } from './cad.js';
 
 // Reference 1.0x camera distance (metres) at 32 deg vertical FOV: whole-motorcycle side elevation.
 // At 100x magnification, camera distance is 0.048 m (48 mm), framing ~27 mm horizontally.
@@ -79,6 +79,8 @@ export class Viewer {
     this.orthoHalfH = REF_DIST * Math.tan((BASE_FOV * Math.PI) / 360);
     this.teardownPlaying = false;
     this.teardownDir = 1;
+    this.procOverrides = null;
+    this._awakeFrames = 60;
     this.listeners = { select: [], isolate: [], explode: [] };
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -122,6 +124,7 @@ export class Viewer {
     ground.rotation.x = -Math.PI / 2;
     ground.receiveShadow = true;
     scene.add(ground);
+    this.ground = ground;
 
     this.perspCamera = new THREE.PerspectiveCamera(BASE_FOV, 1, 0.05, 80);
     this.perspCamera.position.set(...CAMERAS['Three-quarter'].pos);
@@ -140,10 +143,22 @@ export class Viewer {
     controls.zoomSpeed = 1.25;
     controls.maxPolarAngle = Math.PI * 0.96;
     this.controls = controls;
+    controls.addEventListener('change', () => this.markDirty(18));
+    renderer.domElement.addEventListener('pointerdown', () => this.markDirty(24));
+    renderer.domElement.addEventListener('wheel', () => this.markDirty(30), { passive: true });
 
-    const composer = new EffectComposer(renderer);
+    this.cad = new CadOverlay(this, serviceData);
+
+    const composerTarget = new THREE.WebGLRenderTarget(1, 1, {
+      type: THREE.HalfFloatType,
+      depthBuffer: true,
+      stencilBuffer: true,
+    });
+    const composer = new EffectComposer(renderer, composerTarget);
     this.renderPass = new RenderPass(scene, this.camera);
     composer.addPass(this.renderPass);
+    this.stencilCapPass = new SectionStencilPass(this.cad);
+    composer.addPass(this.stencilCapPass);
     this.gtao = new GTAOPass(scene, this.camera, 1, 1);
     this.gtao.blendIntensity = 0.78;
     const setAoSize = this.gtao.setSize.bind(this.gtao);
@@ -160,7 +175,6 @@ export class Viewer {
     composer.addPass(new OutputPass());
     this.composer = composer;
 
-    this.cad = new CadOverlay(this, serviceData);
     this.tween = null;
     this._bindPicking();
     new ResizeObserver(() => this.resize()).observe(container);
@@ -170,6 +184,22 @@ export class Viewer {
 
   on(event, fn) { this.listeners[event].push(fn); }
   _emit(event, value) { this.listeners[event].forEach((fn) => fn(value)); }
+
+  markDirty(frames = 24) {
+    this._awakeFrames = Math.max(this._awakeFrames, frames);
+  }
+
+  renderNow() {
+    this.markDirty(4);
+    this._stepAndRender(0.016);
+  }
+
+  setProcedureOverrides(ov) {
+    this.procOverrides = ov;
+    this._applyVisibility();
+    this._applyMaterials();
+    this.markDirty(45);
+  }
 
   _syncOrthoFrustum() {
     const w = Math.max(1, this.container.clientWidth);
@@ -218,6 +248,7 @@ export class Viewer {
     // GTAO depth reconstruction assumes perspective frustum in several drivers; keep solid AO crisp in Persp.
     this.gtao.enabled = !wantOrtho && this.aoWanted !== false && (this.mode || 'solid') === 'solid';
     this.controls.update();
+    this.markDirty(30);
   }
 
   resize() {
@@ -229,6 +260,7 @@ export class Viewer {
     this.perspCamera.fov = Math.min(62, BASE_FOV * Math.max(1, 1.3 / this.perspCamera.aspect));
     this.perspCamera.updateProjectionMatrix();
     this._syncOrthoFrustum();
+    this.markDirty(20);
   }
 
   async load(url, onProgress) {
@@ -319,6 +351,7 @@ export class Viewer {
     this.dash = new Dashboard(this.parts);
     this._applyVisibility();
     this._applyMaterials();
+    this.markDirty(45);
     return this.parts;
   }
 
@@ -356,8 +389,9 @@ export class Viewer {
   setExplode(t) {
     this.explodeT = Math.max(0, Math.min(1, t));
     this._emit('explode', this.explodeT);
+    this.markDirty(24);
   }
-  setExplodeMode(mode) { this.explodeMode = mode; }
+  setExplodeMode(mode) { this.explodeMode = mode; this.markDirty(24); }
 
   toggleTeardownPlay() {
     if (this.teardownPlaying) {
@@ -367,6 +401,7 @@ export class Viewer {
     const cur = this.explodeT || 0;
     this.teardownDir = cur >= 0.98 ? -1 : 1;
     this.teardownPlaying = true;
+    this.markDirty(30);
     return true;
   }
 
@@ -393,6 +428,11 @@ export class Viewer {
 
   _componentOffset(p, t, out) {
     out.set(0, 0, 0);
+    if (this.procOverrides?.explodeAssemblies?.has(p.parentCode)) {
+      const te = this._stagedComponentT(p, this.procOverrides.stageT);
+      out.addScaledVector(p.dir, p.dist * te);
+      return p.dist * te;
+    }
     if (!t) return 0;
     const mode = this.explodeMode;
     const active = mode === 'deep'
@@ -488,12 +528,13 @@ export class Viewer {
     }
   }
 
-  setCutaway(on) { this.cutaway = on; this._applyVisibility(); }
+  setCutaway(on) { this.cutaway = on; this._applyVisibility(); this.markDirty(24); }
 
   setBodywork(mode) {
     this.bodyworkMode = mode;
     this._applyVisibility();
     this._applyMaterials();
+    this.markDirty(24);
   }
 
   setIsolate(on) {
@@ -503,6 +544,7 @@ export class Viewer {
     this._applyVisibility();
     if (this.isolated) this.frame(this.parts.get(this.selected).object);
     this._emit('isolate', this.isolated);
+    this.markDirty(30);
   }
 
   _related(a, b) {
@@ -512,13 +554,15 @@ export class Viewer {
   }
 
   _applyVisibility() {
+    const procHidden = this.procOverrides?.hiddenTop;
     for (const [code, p] of this.parts) {
       const cut = this.cutaway && CUTAWAY_HIDE.includes(p.top);
       const bodyHidden = this.bodyworkMode === 'hidden' && p.system === 'SYS-E';
+      const stepHidden = procHidden ? procHidden.has(p.top) : false;
       if (this.isolated) {
         p.object.visible = this._related(code, this.selected);
       } else {
-        p.object.visible = !cut && !bodyHidden;
+        p.object.visible = !cut && !bodyHidden && !stepHidden;
       }
     }
   }
@@ -527,6 +571,7 @@ export class Viewer {
     this.mode = mode;
     this._applyMaterials();
     this.gtao.enabled = !this.isOrtho && this.aoWanted !== false && mode === 'solid';
+    this.markDirty(24);
   }
 
   _applyMaterials() {
@@ -559,6 +604,7 @@ export class Viewer {
   setAO(on) {
     this.aoWanted = on;
     this.gtao.enabled = !this.isOrtho && on && (this.mode || 'solid') === 'solid';
+    this.markDirty(24);
   }
 
   select(code, { frame = false } = {}) {
@@ -570,6 +616,7 @@ export class Viewer {
     this._applyMaterials();
     if (p && frame) this.frame(p.object);
     this._emit('select', p ? p.extras : null);
+    this.markDirty(24);
   }
 
   frameSelected() {
@@ -674,6 +721,7 @@ export class Viewer {
       fromZoom: this.isOrtho ? this.orthoCamera.zoom : null,
       toZoom: this.isOrtho ? (toZoom ?? this.orthoCamera.zoom) : null,
     };
+    this.markDirty(60);
   }
 
   _bindPicking() {
@@ -733,34 +781,7 @@ export class Viewer {
     this.controls.maxPolarAngle = dist < 0.8 ? Math.PI * 0.94 : Math.PI * 0.495;
   }
 
-  _frame() {
-    const now = performance.now();
-    const dt = Math.min(0.1, (now - (this._last || now)) / 1000);
-    this._last = now;
-    if (this.tween) {
-      const tw = this.tween;
-      const t = Math.min(1, (now - tw.t0) / tw.ms);
-      const k = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
-      this.camera.position.lerpVectors(tw.fromPos, tw.toPos, k);
-      this.controls.target.lerpVectors(tw.fromTarget, tw.toTarget, k);
-      if (this.isOrtho && tw.fromZoom !== null && tw.toZoom !== null) {
-        this.orthoCamera.zoom = THREE.MathUtils.lerp(tw.fromZoom, tw.toZoom, k);
-        this.orthoCamera.updateProjectionMatrix();
-      }
-      if (t >= 1) this.tween = null;
-    }
-    if (this.teardownPlaying) {
-      const next = (this.explodeT || 0) + this.teardownDir * dt * 0.18;
-      if (next >= 1) {
-        this.setExplode(1);
-        this.teardownPlaying = false;
-      } else if (next <= 0) {
-        this.setExplode(0);
-        this.teardownPlaying = false;
-      } else {
-        this.setExplode(next);
-      }
-    }
+  _stepAndRender(dt) {
     this.controls.update();
     this._updateMacroOptics();
     if (this.rig) {
@@ -774,5 +795,48 @@ export class Viewer {
       this.onTick?.(this.rig.readouts(), this.zoomMetrics());
     }
     this.composer.render();
+  }
+
+  _frame() {
+    const now = performance.now();
+    const dt = Math.min(0.1, (now - (this._last || now)) / 1000);
+    this._last = now;
+
+    if (this.tween) {
+      const tw = this.tween;
+      const t = Math.min(1, (now - tw.t0) / tw.ms);
+      const k = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+      this.camera.position.lerpVectors(tw.fromPos, tw.toPos, k);
+      this.controls.target.lerpVectors(tw.fromTarget, tw.toTarget, k);
+      if (this.isOrtho && tw.fromZoom !== null && tw.toZoom !== null) {
+        this.orthoCamera.zoom = THREE.MathUtils.lerp(tw.fromZoom, tw.toZoom, k);
+        this.orthoCamera.updateProjectionMatrix();
+      }
+      if (t >= 1) this.tween = null;
+      this.markDirty(12);
+    }
+
+    if (this.teardownPlaying) {
+      const next = (this.explodeT || 0) + this.teardownDir * dt * 0.18;
+      if (next >= 1) {
+        this.setExplode(1);
+        this.teardownPlaying = false;
+      } else if (next <= 0) {
+        this.setExplode(0);
+        this.teardownPlaying = false;
+      } else {
+        this.setExplode(next);
+      }
+      this.markDirty(12);
+    }
+
+    const activeSim = this.isolated
+      || (this.rig && (this.rig.state.running || this.rig.engine.mode !== 'off' || this.rig.cooling.fanSpeed > 0.01));
+    if (activeSim) this.markDirty(8);
+
+    // Demand-driven idle-0% GPU sleep: when camera, kinematics, damping & tweens have settled, skip rendering!
+    if (this._awakeFrames <= 0) return;
+    this._awakeFrames--;
+    this._stepAndRender(dt);
   }
 }

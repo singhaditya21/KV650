@@ -111,10 +111,11 @@ def _handlebar():
         geom.boolean_difference(ped, [
             geom.cylinder(f"riser_saddle_{side}", 0.0113, 0.040, segments=20, axis="X",
                           center=(rx, CLAMP.y, CLAMP.z)),
-            geom.cylinder(f"riser_tap_{side}_0", 0.0034, 0.022, segments=16, axis="Z",
-                          center=(rx, CLAMP.y - 0.0155, CLAMP.z - 0.010)),
-            geom.cylinder(f"riser_tap_{side}_1", 0.0034, 0.022, segments=16, axis="Z",
-                          center=(rx, CLAMP.y + 0.0155, CLAMP.z - 0.010)),
+        ])
+        geom.boolean_difference(ped, [
+            hw_lib.place(hw_lib.tapped_bore_cutter(f"riser_tap_{side}_{ti}", 0.008, 0.020, through=False),
+                         (rx, CLAMP.y + dy_t, CLAMP.z), (0, 0, 1))
+            for ti, dy_t in enumerate((-0.0155, 0.0155))
         ])
         stud = hw_lib.threaded_shank(f"riser_stud_{side}", 0.010, 0.032)
         hw_lib.place(stud, (rx, CLAMP.y, CLAMP.z - 0.036), (0, 0, 1))

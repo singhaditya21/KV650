@@ -3,8 +3,8 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>KV650 — KLE650 3D Engineering BOM &amp; Teardown</title>
-    <meta name="description" content="100x screw-level 3D mechanical engineering teardown, CAD cross-section slicer, Vernier caliper, hierarchical bill of materials and kinematics analyzer for the Kawasaki Versys 650 (KLE650)." />
+    <title>KV650 — KLE650 3D Engineering CAD, BOM &amp; Teardown</title>
+    <meta name="description" content="100x screw-level 3D mechanical engineering CAD workstation, stencil-hatched cross-section slicer, feature-snapping Vernier caliper, guided workshop procedures, hierarchical bill of materials and kinematics analyzer for the Kawasaki Versys 650 (KLE650)." />
     <meta name="theme-color" content="#2f7d4f" />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232f7d4f'/%3E%3Ccircle cx='9' cy='20' r='5' fill='none' stroke='white' stroke-width='2.4'/%3E%3Ccircle cx='23' cy='20' r='5' fill='none' stroke='white' stroke-width='2.4'/%3E%3Cpath d='M9 20 14 12h6l3 8' fill='none' stroke='white' stroke-width='2.4' stroke-linejoin='round'/%3E%3C/svg%3E" />
     <link rel="stylesheet" href="./src/style.css" />
@@ -15,9 +15,12 @@
         <header>
           <div class="title-row">
             <h1>KV650</h1>
-            <span class="badge">KLE650 CAD / BOM</span>
+            <div class="export-btns">
+              <button type="button" id="export-blueprint" title="Export 2200×1480 ISO Technical Blueprint Drawing Sheet (.png)">Blueprint</button>
+              <button type="button" id="export-csv" title="Download full 1,230+ item Engineering BOM &amp; Torques (.csv)">BOM CSV</button>
+            </div>
           </div>
-          <p class="sub">649 cc parallel-twin engineering teardown &amp; kinematics</p>
+          <p class="sub">KLE650 649 cc parallel-twin CAD teardown &amp; metrology</p>
           <div id="bom-stats" class="stats-strip" aria-live="polite">Loading BOM…</div>
         </header>
         <div id="parts-panel">
@@ -54,7 +57,7 @@
           <div class="cad-tools-row" role="group" aria-label="CAD projection and metrology">
             <button type="button" id="proj-persp" aria-pressed="true" title="Perspective camera (O)">Persp</button>
             <button type="button" id="proj-ortho" aria-pressed="false" title="True-scale orthographic blueprint projection (O)">Ortho</button>
-            <button type="button" id="measure-btn" aria-pressed="false" title="3D point-to-point Vernier caliper (M)">Measure</button>
+            <button type="button" id="measure-btn" aria-pressed="false" title="Feature-snapping 3D Vernier caliper &amp; protractor (M)">Measure</button>
             <button type="button" id="callouts-btn" aria-pressed="false" title="3D fiche callout pins &amp; torques (C)">Callouts</button>
           </div>
           <div class="scale-row">
@@ -64,12 +67,33 @@
         </div>
 
         <div id="caliper-hud" hidden aria-live="polite">
+          <div class="caliper-toolbar">
+            <button type="button" id="meas-dist" aria-pressed="true" title="2-point 3D distance &amp; cylindrical bore diameter ⌀">2-Pt / ⌀</button>
+            <button type="button" id="meas-angle" aria-pressed="false" title="3-point 3D angle protractor ∠">3-Pt ∠</button>
+            <label class="snap-chk" title="Snap measurement pins to bolt/bearing axes &amp; bore centers"><input id="meas-snap" type="checkbox" checked /> Snap</label>
+            <button type="button" id="caliper-pin" title="Pin current dimension onto 3D model">Pin</button>
+            <button type="button" id="caliper-clear" title="Clear active and pinned measurements">Clear</button>
+          </div>
           <div class="caliper-main">
             <strong id="caliper-dist">Measure mode</strong>
-            <button type="button" id="caliper-clear" title="Clear measurement">Clear</button>
           </div>
-          <div id="caliper-delta" class="caliper-sub">Click Point A on any visible or sectioned 3D surface</div>
+          <div id="caliper-delta" class="caliper-sub">Click Point A on any surface, fastener, or sectioned bore</div>
         </div>
+
+        <section id="procedure-hud" hidden aria-live="polite">
+          <div class="proc-head">
+            <span id="proc-step-badge" class="badge">STEP 1 / 6</span>
+            <button type="button" id="proc-close" class="close-sm" aria-label="Exit procedure">×</button>
+          </div>
+          <h3 id="proc-title">Procedure step</h3>
+          <p id="proc-detail" class="proc-detail"></p>
+          <div id="proc-tool" class="proc-tool"></div>
+          <div class="proc-actions">
+            <button type="button" id="proc-prev">◀ Prev</button>
+            <button type="button" id="proc-next">Next ▶</button>
+            <button type="button" id="proc-zoom100">100× Macro</button>
+          </div>
+        </section>
 
         <details id="dyno" open>
           <summary>
@@ -101,6 +125,8 @@
             </div>
             <label class="slider">RPM <input id="rpm" type="range" min="1200" max="10500" step="50" value="1200" /></label>
             <div class="row gears" id="gears" role="group" aria-label="Gear"></div>
+            <label class="slider">Clutch <input id="clutch" type="range" min="0" max="1" step="0.01" value="0" /></label>
+            <label class="slider">Brakes <input id="brake" type="range" min="0" max="1" step="0.01" value="0" /></label>
             <label class="slider">Front travel <input id="front" type="range" min="0" max="150" step="1" value="0" /></label>
             <label class="slider">Rear travel <input id="rear" type="range" min="0" max="145" step="1" value="0" /></label>
             <label class="slider">Steering <input id="steer" type="range" min="-35" max="35" step="1" value="0" /></label>
@@ -159,6 +185,15 @@
             <span id="section-mm" class="mono-pill" hidden>0 mm</span>
             <button type="button" id="section-flip" hidden title="Flip cross-section direction">Flip</button>
           </div>
+          <label class="toggle">Workshop
+            <select id="procedure-select" aria-label="Guided service manual procedure">
+              <option value="">Procedures…</option>
+              <option value="valve_check">24k km Valve Clearance (6 steps)</option>
+              <option value="clutch_pack">Wet Clutch Pack Service (5 steps)</option>
+              <option value="front_brake">Front Caliper &amp; Rotor (4 steps)</option>
+              <option value="gearbox_shift">6-Speed Shift Drum &amp; Dogs (4 steps)</option>
+            </select>
+          </label>
           <label class="toggle"><input id="cutaway" type="checkbox" /> Cutaway</label>
           <label class="toggle"><input id="ao" type="checkbox" checked /> AO</label>
         </div>

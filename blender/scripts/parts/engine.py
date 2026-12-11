@@ -74,13 +74,13 @@ def _crankcase():
     rear_left = 0.072
 
     upper_outline = [
-        (0.115, split_z), (0.128, 0.440), (0.118, 0.520), (0.098, 0.545),
-        (0.000, 0.535), (p_rear_base.y, p_rear_base.z), (p_front_base.y, p_front_base.z),
-        (-0.220, 0.430), (-0.232, split_z),
+        (0.152, split_z), (0.158, 0.455), (0.142, 0.525), (0.105, 0.548),
+        (0.000, 0.538), (p_rear_base.y, p_rear_base.z), (p_front_base.y, p_front_base.z),
+        (-0.224, 0.432), (-0.236, split_z),
     ]
     lower_outline = [
-        (0.115, split_z), (-0.232, split_z), (-0.228, 0.330), (-0.205, 0.270),
-        (-0.165, 0.250), (0.055, 0.250), (0.102, 0.305),
+        (0.152, split_z), (-0.236, split_z), (-0.230, 0.330), (-0.205, 0.270),
+        (-0.165, 0.250), (0.075, 0.250), (0.135, 0.315),
     ]
 
     up_main = geom.prism("crankcase_upper_main", upper_outline, (CASE_RIGHT + rear_left) / 2, rear_left - CASE_RIGHT)
@@ -91,7 +91,13 @@ def _crankcase():
         geom.bevel(p, 0.008, segments=2, angle_deg=40)
         geom.apply_modifiers(p)
     upper_case = geom.join([up_main, up_lf], "upper_crankcase_14001")
-    # Bore twin 83 mm cylinder deck openings into upper crankcase so cutaway/explosion shows real bores.
+    # Hollow internal crank-throw bay, 6-speed transmission bay (12 mm casting walls) & twin 83 mm cylinder deck bores.
+    geom.boolean_difference(upper_case, [
+        geom.box("cc_up_crank_bay", (0.202, 0.228, 0.156), center=(0.0, -0.098, split_z + 0.056)),
+    ])
+    geom.boolean_difference(upper_case, [
+        geom.box("cc_up_gear_bay", (0.160, 0.142, 0.160), center=(-0.021, 0.068, split_z + 0.060)),
+    ])
     deck_bores = []
     for s in (-1, 1):
         b_cyl = geom.cylinder(f"cc_bore_{s}", refs.BORE / 2, 0.14, segments=32, axis="Z",
@@ -108,6 +114,15 @@ def _crankcase():
         geom.bevel(p, 0.008, segments=2, angle_deg=40)
         geom.apply_modifiers(p)
     lower_case = geom.join([lo_main, lo_lf], "lower_crankcase_14001")
+    geom.boolean_difference(lower_case, [
+        geom.box("cc_lo_crank_bay", (0.202, 0.222, 0.144), center=(0.0, -0.096, split_z - 0.052)),
+    ])
+    geom.boolean_difference(lower_case, [
+        geom.box("cc_lo_gear_bay", (0.160, 0.132, 0.138), center=(-0.021, 0.058, split_z - 0.049)),
+    ])
+    geom.boolean_difference(lower_case, [
+        geom.box("cc_lo_sump_throat", (0.128, 0.180, 0.060), center=(0.0, -0.060, 0.255)),
+    ])
 
     asm = parts.register_assembly(
         SYSTEM, 1, "crankcase", "Crankcase halves, oil pan, strainer & oil filter assembly (fiches E1411 / E1434)",
@@ -216,6 +231,9 @@ def _crankcase():
     drain_boss = geom.cylinder("oil_drain_boss", 0.014, 0.020, segments=24, axis="X",
                                center=(0.068, -0.130, 0.220))
     pan = geom.join([pan_flange, sump_well, drain_boss] + ribs, "oil_pan_49034")
+    geom.boolean_difference(pan, [
+        geom.box("oil_pan_sump_cavity", (0.126, 0.184, 0.038), center=(0.0, -0.060, 0.236)),
+    ])
     pan_holes = [geom.cylinder(f"op_bh_{i}", 0.0034, 0.026, segments=14, axis="Z", center=(px, py, pan_z - 0.006))
                  for i, (px, py) in enumerate(pan_bolts)]
     pan_holes.append(geom.cylinder("op_drain_bore", 0.006, 0.028, segments=18, axis="X", center=(0.072, -0.130, 0.220)))
@@ -303,16 +321,25 @@ def _cylinder_block():
     block = geom.join(pieces, "cylinder_block_11005")
     bores = [geom.cylinder(f"cyl_liner_bore_{s}", refs.BORE / 2, height * 2.2, segments=40, axis="Z",
                            center=(s * PITCH / 2, 0.0, height / 2)) for s in (-1, 1)]
-    # Right-side cam-chain tunnel through the block (-X is right side) + 6 x M10 head-bolt bores & 2 x M6 tunnel bores.
+    # Right-side cam-chain tunnel through the block (-X is right side) + 6 x M10 tapped head-bolt bores & 2 x M6 tunnel bores.
     bores.append(geom.box("cyl_cam_tunnel", (0.022, 0.056, height * 2.4), center=(-w / 2 + 0.014, 0.0, height / 2)))
     for j, (bx, by) in enumerate([(-0.092, -0.048), (0.0, -0.048), (0.092, -0.048),
                                   (-0.092, 0.048), (0.0, 0.048), (0.092, 0.048)]):
-        bores.append(geom.cylinder(f"cyl_hb_bore_{j}", 0.0052, height * 2.2, segments=18, axis="Z",
-                                   center=(bx, by, height / 2)))
+        tb = hw_lib.tapped_bore_cutter(f"cyl_hb_tap_{j}", 0.010, 0.042, through=False)
+        hw_lib.place(tb, (bx, by, height), (0, 0, 1))
+        bores.append(tb)
     for j, dy in enumerate((-0.034, 0.034)):
-        bores.append(geom.cylinder(f"cyl_tb_bore_{j}", 0.0026, 0.044, segments=16, axis="Z",
-                                   center=(-w / 2 + 0.006, dy, height - 0.018)))
+        tb6 = hw_lib.tapped_bore_cutter(f"cyl_tb_tap_{j}", 0.006, 0.026, through=False)
+        hw_lib.place(tb6, (-w / 2 + 0.006, dy, height), (0, 0, 1))
+        bores.append(tb6)
     geom.boolean_difference(block, bores)
+    # Open-deck siamesed coolant water jackets surrounding the 4.7 mm cylinder liner walls (cut sequentially).
+    for s in (-1, 1):
+        wj = geom.revolve(f"cyl_water_jacket_{s}", [
+            (0.0462, 0.014), (0.0518, 0.014), (0.0518, height + 0.003), (0.0462, height + 0.003),
+        ], segments=36, axis="Z", closed_profile=True)
+        geom.transform(wj, location=(s * PITCH / 2, 0.0, 0.0))
+        geom.boolean_difference(block, [wj])
     _on_cylinder(block, BLOCK_BASE)
     add("cylinder_casting", "Twin-bore die-cast aluminium cylinder block (11005, 2 x 83.0 mm)",
         block, "engine_black", CYL_AXIS, 0.08)
@@ -402,12 +429,20 @@ def _cylinder_head():
                                     center=(s * PITCH / 2, -h / 2, height * 0.40)))
         h_cuts.append(geom.cylinder(f"in_throat_{s}", 0.017, 0.050, segments=22, axis="Y",
                                     center=(s * PITCH / 2, h / 2, height * 0.58)))
-        h_cuts.append(geom.cylinder(f"plug_bore_{s}", 0.0046, height * 0.70, segments=18, axis="Z",
-                                    center=(s * PITCH / 2, 0.0, height * 0.30)))
+        ptap = hw_lib.tapped_bore_cutter(f"plug_tap_{s}", 0.010, height * 0.46, pitch=0.0010, through=True)
+        hw_lib.place(ptap, (s * PITCH / 2, 0.0, height * 0.60), (0, 0, 1))
+        h_cuts.append(ptap)
     for j, (bx, by) in enumerate(h_bolts_xy):
         h_cuts.append(geom.cylinder(f"head_bolt_bore_{j}", 0.0053, height * 1.4, segments=18, axis="Z",
                                     center=(bx, by, height * 0.40)))
     geom.boolean_difference(head, h_cuts)
+    # Twin pent-roof combustion chamber domes under the cylinder head deck (z = 0..0.0145).
+    for s in (-1, 1):
+        dome_cut = geom.revolve(f"pent_roof_dome_{s}", [
+            (0.0, -0.002), (0.0398, -0.002), (0.0398, 0.003), (0.026, 0.0135), (0.0, 0.0145),
+        ], segments=36, axis="Z", closed_profile=True)
+        geom.transform(dome_cut, location=(s * PITCH / 2, 0.0, 0.0))
+        geom.boolean_difference(head, [dome_cut])
     _on_cylinder(head, DECK)
     add("head_casting", "DOHC 8-valve cylinder head casting (11008)", head, "engine_black", CYL_AXIS, 0.10)
 
@@ -533,8 +568,9 @@ def _head_cover():
         through_cuts.append(geom.cylinder(f"hc_plug_well_{s}", 0.0125, height * 2.4, segments=24, axis="Z",
                                           center=(s * PITCH / 2, 0.0, height / 2)))
     for j, sx in enumerate((-0.022, 0.022)):
-        through_cuts.append(geom.cylinder(f"hc_kca_tap_{j}", 0.0026, 0.018, segments=16, axis="Z",
-                                          center=(sx, -0.008, height - 0.005)))
+        ktap = hw_lib.tapped_bore_cutter(f"hc_kca_tap_{j}", 0.006, 0.016, through=False)
+        hw_lib.place(ktap, (sx, -0.008, height), (0, 0, 1))
+        through_cuts.append(ktap)
     through_cuts.append(geom.box("hc_kca_port", (0.026, 0.022, 0.020), center=(0.0, -0.008, height)))
     geom.boolean_difference(cover, through_cuts)
     _on_cylinder(cover, HEAD_TOP)
@@ -687,8 +723,8 @@ def _clutch_cover():
     )
 
     x_dome = x_face - 0.011
-    dome = geom.material(_dome_x("clutch_dome", 0.090, 0.065, 0.032, x_dome, -1, (cy, cz)), _black())
-    crank_dome = geom.material(_dome_x("crank_right_dome", 0.062, 0.044, 0.018, x_dome, -1, (cr_y, cr_z)), _black())
+    dome = geom.material(_dome_x("clutch_dome", 0.092, 0.078, 0.022, x_dome, -1, (cy, cz)), _black())
+    crank_dome = geom.material(_dome_x("crank_right_dome", 0.064, 0.050, 0.014, x_dome, -1, (cr_y, cr_z)), _black())
     # Vertical clutch-release shaft tower on top of the clutch dome (fiche E1431: holds 2x 92046 + 92049).
     rel_x, rel_y, rel_z = x_face - 0.022, cy - 0.012, cz + 0.088
     tower = geom.cylinder("clutch_release_tower", 0.0135, 0.040, segments=24, axis="Z",
@@ -698,7 +734,7 @@ def _clutch_cover():
     geom.boolean_difference(tower, [tower_bore])
     pieces = [flange, dome, crank_dome, geom.material(tower, _black())]
 
-    face_x = x_dome - 0.032
+    face_x = x_dome - 0.022
     for k in range(8):
         a = math.radians(22.5 + 45.0 * k)
         radial = Vector((0, math.cos(a), math.sin(a)))
@@ -816,6 +852,19 @@ def _clutch_cover():
         add(f"bolt_m6x28_{k + 1:02d}", f"Clutch cover flange bolt {k + 1} (92154B, M6 x 1.0 x 28)",
             bolt, "zinc_steel", (-1, 0, 0), 0.31 + 0.012 * (k % 3),
             spec="JIS B 1189 M6 x 1.0 x 28, 8 mm hex flange")
+
+    # Forged clutch-release actuator lever arm & return torsion spring atop the release tower (13102 / 92145).
+    arm_piv = Vector((rel_x, rel_y, rel_z + 0.028))
+    rel_arm = geom.join([
+        geom.cylinder("clutch_rel_shaft_top", 0.006, 0.036, segments=18, axis="Z",
+                      center=(rel_x, rel_y, rel_z + 0.016)),
+        geom.box("clutch_rel_lever", (0.014, 0.052, 0.005),
+                 center=(rel_x + 0.006, rel_y - 0.020, rel_z + 0.030)),
+        hw_lib.place(hw_lib.coil_spring("clutch_rel_torsion", 0.018, 0.0020, 0.012, 4),
+                     (rel_x, rel_y, rel_z + 0.022), (0, 0, 1)),
+    ], "clutch_release_arm_13102")
+    add("clutch_release_arm", "Forged clutch release shaft, actuator arm & return spring (13102)",
+        rel_arm, "zinc_steel", (0, 0, 1), 0.25, pivot=tuple(arm_piv))
 
 
 def _left_cover():
@@ -1105,8 +1154,12 @@ def _headers():
 
     pieces.append(geom.tube("collector", [(0.0, -0.100, 0.195), (-0.010, -0.050, 0.197),
                                           (-0.030, 0.000, 0.205)], 0.026, segments=24))
-    pieces.append(geom.tube("catalyst", [(-0.030, 0.000, 0.205), (-0.075, 0.060, 0.220),
-                                         (-0.115, 0.105, 0.240)], 0.033, segments=28))
+    pre_box = geom.box("catalytic_prechamber", (0.118, 0.155, 0.056), center=(-0.036, 0.022, 0.208))
+    geom.bevel(pre_box, 0.016, segments=3)
+    geom.apply_modifiers(pre_box)
+    pieces.append(pre_box)
+    pieces.append(geom.tube("catalyst", [(-0.045, 0.055, 0.214), (-0.082, 0.082, 0.228),
+                                         (-0.115, 0.105, 0.240)], 0.032, segments=28))
     headers = geom.join(pieces, "exhaust_headers_welded")
     add("header_pipes", "Welded 2-into-1 stainless downpipes & collector", headers, "heat_blued_steel", CYL_FWD, 0.08)
 
@@ -1182,8 +1235,8 @@ def _muffler():
         geom.cylinder("mh_b", 0.0095, 0.060, segments=18, axis="X", center=(-0.138, 0.218, 0.344))
     ])
     silencer = geom.join([
-        geom.material(body, materials.get("muffler_steel")),
-        geom.material(cap, materials.get("muffler_cap")),
+        geom.material(body, materials.get("caliper_black")),
+        geom.material(cap, materials.get("muffler_steel")),
         geom.material(outlet, materials.get("muffler_cap")),
         geom.material(inlet, materials.get("heat_blued_steel")),
         geom.material(hanger, materials.get("satin_black_frame")),

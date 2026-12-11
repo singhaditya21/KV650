@@ -158,8 +158,8 @@ def led(name, color_hex, strength=30.0):
 # Base library. Colours are sRGB hex; values are starting points to tune
 # against reference photos.
 _LIBRARY = {
-    # Polished rather than a perfect mirror: a mirror turns the key light into a bloom-blown point.
-    "chrome": dict(color=srgb("#f2f2f2"), metallic=1.0, roughness=0.10),
+    # Polished rather than a perfect mirror: tamed roughness avoids bloom-blown glare hotspots on fork stanchions.
+    "chrome": dict(color=srgb("#e3e6ea"), metallic=1.0, roughness=0.17),
     "polished_aluminium": dict(color=srgb("#e6e8ea"), metallic=1.0, roughness=0.12),
     "brushed_aluminium": dict(color=srgb("#d4d6d8"), metallic=1.0, roughness=0.28),
     "cast_aluminium": dict(color=srgb("#b9bbbd"), metallic=1.0, roughness=0.55),
@@ -194,8 +194,8 @@ _LIBRARY = {
     "caliper_black": dict(color=srgb("#161617"), metallic=0.15, roughness=0.5,
                           coat=0.25, coat_roughness=0.3),
     "disc_steel": dict(color=srgb("#c3c5c7"), metallic=1.0, roughness=0.26),
-    "engine_black": dict(color=srgb("#141416"), metallic=0.18, roughness=0.48,
-                         coat=0.10, coat_roughness=0.35),
+    "engine_black": dict(color=srgb("#101113"), metallic=0.12, roughness=0.55,
+                         coat=0.05, coat_roughness=0.40),
     "muffler_steel": dict(color=srgb("#b9bbbd"), metallic=1.0, roughness=0.33),
     "muffler_cap": dict(color=srgb("#3a3b3d"), metallic=0.9, roughness=0.4),
     "chain_steel": dict(color=srgb("#5a5b5d"), metallic=1.0, roughness=0.45),

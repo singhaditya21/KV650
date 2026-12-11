@@ -184,8 +184,9 @@ def _fuel_tank():
         ang = math.radians(90.0 + 360.0 * b_i / 7.0)
         bx = cap_c.x + 0.041 * math.cos(ang)
         by = cap_c.y + 0.041 * math.sin(ang)
-        ring_bores.append(geom.cylinder(f"tcr_bore_{b_i}", 0.0027, 0.020, segments=16, axis="Z",
-                                        center=(bx, by, cap_c.z + 0.0035)))
+        rtap = hw_lib.tapped_bore_cutter(f"tcr_tap_{b_i}", 0.005, 0.007, through=True)
+        hw_lib.place(rtap, (bx, by, cap_c.z + 0.007), (0, 0, 1))
+        ring_bores.append(rtap)
     geom.boolean_difference(ring, ring_bores)
     _comp(asm, 4, "aircraft_filler_ring", "Brushed-alloy fuel filler bezel ring (51049)",
           ring, "brushed_aluminium", (0, 0, 1), 0.14)
@@ -274,6 +275,11 @@ INNER_DUCT_YZ = [
     (-0.345, 0.855), (-0.520, 0.865), (-0.455, 0.680), (-0.368, 0.575), (-0.326, 0.685),
 ]
 
+GILL_INSERT_YZ = [
+    (-0.352, 0.820), (-0.515, 0.838), (-0.556, 0.808),
+    (-0.495, 0.782), (-0.368, 0.774),
+]
+
 
 def _shroud_x(y, z):
     """Lateral contour of the radiator shroud: hugs tank at rear, flares around 300 mm radiator,
@@ -298,6 +304,9 @@ def _side_panels():
 
     slash_r = panel("shroud_slash_r", yz_px(BLACK_SLASH_YZ),
                     lambda y, z: _shroud_x(y, z) - 0.001, thickness=0.0030, resolution=0.007, side=-1)
+    gill_r = panel("shroud_gill_r", yz_px(GILL_INSERT_YZ),
+                   lambda y, z: _shroud_x(y, z) + 0.0018, thickness=0.0024, resolution=0.007, side=-1)
+    slash_r = geom.join([slash_r, gill_r], "shroud_slash_and_gill_r")
     duct_r = panel("shroud_duct_r", yz_px(INNER_DUCT_YZ),
                    lambda y, z: _shroud_x(y, z) - 0.016, thickness=0.0032, resolution=0.008, side=-1)
 
@@ -385,10 +394,10 @@ BEAK_TEMPLATE = [
     (-0.82, 0.88), (-1.00, 0.38), (-0.65, 0.00), (0.00, -0.02),
 ]
 
-# Exact 2027 forward-and-outward headlight aperture in (Y, Z) metres:
+# Sleek raked 2027 angular cat-eye twin-LED headlight aperture in (Y, Z) metres:
 HEADLIGHT_YZ = [
-    (-0.630, 0.988), (-0.695, 0.985), (-0.762, 0.958),
-    (-0.776, 0.918), (-0.740, 0.868), (-0.652, 0.905),
+    (-0.608, 0.992), (-0.690, 0.976), (-0.768, 0.946),
+    (-0.776, 0.908), (-0.708, 0.896), (-0.616, 0.940),
 ]
 
 
@@ -416,11 +425,11 @@ def _front_cowling():
         pivot=(0.0, -0.62, 0.98), explode_dir=(0, -1, 0.3), explode_dist=0.30,
     )
 
-    # 1. Metallic Spark Black shark-brow upper nose cowling with twin recessed front-flank sockets
+    # 1. Metallic Spark Black shark-brow upper nose cowling with twin raked cat-eye sockets & central V-brow
     nose = pod_poly("upper_nose_55028", NOSE_STATIONS, NOSE_TEMPLATE, samples=6)
-    # Leave a 36 mm central Spark Black nose bridge between right (x < -0.018) and left (x > +0.018) headlights!
-    cut_r = geom.prism("hl_socket_cut_r", HEADLIGHT_YZ, -0.118, 0.195)
-    cut_l = geom.prism("hl_socket_cut_l", HEADLIGHT_YZ, 0.118, 0.195)
+    # Leave a 44 mm sculpted central Spark Black V-brow divider between right (x < -0.022) and left (x > +0.022) cat-eye sockets!
+    cut_r = geom.prism("hl_socket_cut_r", HEADLIGHT_YZ, -0.120, 0.196)
+    cut_l = geom.prism("hl_socket_cut_l", HEADLIGHT_YZ, 0.120, 0.196)
     geom.boolean_difference(nose, [cut_r, cut_l])
     _comp(asm, 1, "upper_nose_cowling",
           "Metallic Spark Black overhanging shark-brow upper cowling (55028)",
@@ -631,37 +640,45 @@ def _headlights():
     for f_i in range(-3, 4):
         fins.append(geom.box(f"hl_heatsink_fin_{f_i}", (0.004, 0.028, 0.072),
                              center=(f_i * 0.028, -0.582, 0.945)))
-    housing = geom.join(fins, "headlight_housing_23004")
-    _comp(asm, 1, "headlight_rear_housing",
-          "Moulded rear LED headlight housing & die-cast heatsinks (23004)",
-          housing, "plastic_black_textured", (0, 1, 0), 0.06)
 
-    # Twin forward-and-outward aimed faceted chrome parabolic reflector chambers
+    # Twin raked cat-eye faceted chrome multi-reflector prisms + dark inner bezel masks + slanted DRL blades
     refl_pieces = []
     led_pieces = []
     for s, side in ((-1, "right"), (1, "left")):
-        # Outer low-beam + inner high-beam reflector bowls aimed forward (-Y) and slightly outward (s*X)
-        for f_idx, (cx_abs, cy, cz, r_cup) in enumerate((
-            (0.096, -0.682, 0.952, 0.036),
-            (0.052, -0.732, 0.926, 0.032),
+        mask = geom.box(f"hl_cat_mask_{side}", (0.092, 0.048, 0.034))
+        geom.transform(mask, rotation_deg=(12.0, -s * 8.0, -s * 24.0),
+                       location=(s * 0.080, -0.676, 0.946))
+        fins.append(mask)
+        # Sleek low-profile hexagonal cat-eye low/high-beam reflector prisms
+        for f_idx, (cx_abs, cy, cz, rx_cup, rz_cup) in enumerate((
+            (0.100, -0.668, 0.956, 0.030, 0.019),
+            (0.056, -0.722, 0.928, 0.027, 0.017),
         )):
             cx = s * cx_abs
             cup = geom.revolve(f"hl_refl_{side}_{f_idx}", [
-                (0.0, 0.022), (0.010, 0.020), (r_cup * 0.85, 0.004),
-                (r_cup, -0.016), (r_cup * 0.92, -0.016), (0.008, 0.016), (0.0, 0.018),
-            ], segments=10, axis="Y", closed_profile=True)
-            geom.transform(cup, rotation_deg=(-8.0, 0, -s * 24.0), location=(cx, cy, cz))
+                (0.0, 0.020), (0.008, 0.018), (rx_cup * 0.88, 0.004),
+                (rx_cup, -0.014), (rx_cup * 0.90, -0.014), (0.007, 0.014), (0.0, 0.016),
+            ], segments=6, axis="Y", closed_profile=True)
+            for v in cup.data.vertices:
+                v.co.z *= (rz_cup / rx_cup)
+            cup.data.update()
+            geom.transform(cup, rotation_deg=(-6.0, s * 12.0, -s * 26.0), location=(cx, cy, cz))
             refl_pieces.append(cup)
 
-            chip = geom.box(f"hl_led_chip_{side}_{f_idx}", (0.016, 0.012, 0.003),
-                            center=(cx, cy - 0.004, cz + 0.018))
+            chip = geom.box(f"hl_led_chip_{side}_{f_idx}", (0.018, 0.010, 0.003),
+                            center=(cx, cy - 0.004, cz + 0.011))
             led_pieces.append(chip)
 
-        # Bright lower position / DRL reflector strip along lower jaw of headlight opening
-        drl = geom.box(f"hl_drl_{side}", (0.072, 0.036, 0.006),
-                       center=(s * 0.074, -0.715, 0.888))
-        geom.transform(drl, rotation_deg=(0, s * 16.0, -s * 28.0))
-        refl_pieces.append(drl)
+        # Crisp raked lower cat-eye LED DRL light-blade sweeping upward & outward
+        drl = geom.box(f"hl_drl_{side}", (0.096, 0.018, 0.0045))
+        geom.transform(drl, rotation_deg=(12.0, s * 18.0, -s * 28.0),
+                       location=(s * 0.078, -0.706, 0.914))
+        led_pieces.append(drl)
+
+    housing = geom.join(fins, "headlight_housing_23004")
+    _comp(asm, 1, "headlight_rear_housing",
+          "Moulded rear LED headlight housing, cat-eye mask & die-cast heatsinks (23004)",
+          housing, "plastic_black_textured", (0, 1, 0), 0.06)
 
     _comp(asm, 2, "multi_reflector_bowls",
           "Twin faceted vacuum-metallized chrome LED reflector chambers",
@@ -778,6 +795,19 @@ def _front_fender():
               geom.join([loop, riv], f"fender_guide_{side}"), "satin_black_frame", (s, 0.3, 0), 0.14)
         n += 1
 
+        # Round amber fork-leg side reflex reflector (28012A, visible in all 2027 studio side & 3/4 views)
+        rf_p = Vector((s * 0.097, axle.y - 0.016, axle.z + 0.198))
+        refl = geom.join([
+            geom.material(geom.cylinder(f"fork_refl_base_{side}", 0.0215, 0.003, segments=24, axis="X",
+                                        center=tuple(rf_p)), materials.get("plastic_black_textured")),
+            geom.material(geom.cylinder(f"fork_refl_lens_{side}", 0.020, 0.0035, segments=24, axis="X",
+                                        center=tuple(rf_p + Vector((s * 0.0025, 0, 0)))), materials.get("lens_amber")),
+        ], f"fork_reflector_{side}")
+        _comp(asm, n, f"fork_side_reflector_{side}",
+              f"Front fork amber side reflex reflector, {side} (28012A)",
+              refl, None, (s, 0, 0), 0.15)
+        n += 1
+
 
 # ---------------------------------------------------------------- F2510, F2610, F2612: seat, side covers & sleek tail
 
@@ -850,13 +880,15 @@ def _side_covers():
         pivot=(0.0, 0.30, 0.68), explode_dir=(0, 0, -0.2), explode_dist=0.15,
     )
 
+    # Full sculpted under-seat frame side covers closing the tank-to-subframe triangle (2027 F2610)
     outline_yz = [
-        (0.085, 0.780), (0.145, 0.715), (0.245, 0.688), (0.390, 0.710),
-        (0.495, 0.760), (0.440, 0.778), (0.270, 0.758), (0.155, 0.772),
+        (0.042, 0.805), (0.098, 0.695), (0.175, 0.628), (0.315, 0.642),
+        (0.465, 0.720), (0.565, 0.805), (0.548, 0.862), (0.488, 0.802),
+        (0.385, 0.768), (0.245, 0.764), (0.145, 0.798), (0.082, 0.832),
     ]
     right = panel("side_cover_right", yz_px(outline_yz),
-                  lambda y, z: 0.140 - 0.018 * max(0.0, y - 0.35),
-                  thickness=0.003, side=-1)
+                  lambda y, z: 0.142 - 0.022 * max(0.0, y - 0.34) - 0.018 * max(0.0, 0.69 - z),
+                  thickness=0.0032, resolution=0.008, side=-1)
     left = mirror_x(right, "side_cover_left")
     _comp(asm, 1, "side_cover_right", "Right under-seat frame side cover (36001)",
           right, "plastic_black_textured", (-1, 0, 0), 0.10, smooth_deg=45)
@@ -893,17 +925,27 @@ def _tail_cowl():
     )
 
     spear_yz = [
-        (0.490, 0.764), (0.525, 0.828), (0.615, 0.906), (0.745, 0.955),
-        (0.848, 0.992), (0.818, 0.946), (0.712, 0.892), (0.585, 0.832), (0.532, 0.764),
+        (0.480, 0.768), (0.520, 0.842), (0.605, 0.916), (0.735, 0.962),
+        (0.865, 0.994), (0.835, 0.940), (0.715, 0.882), (0.585, 0.818), (0.525, 0.758),
     ]
     right = panel("tail_cowl_r_36041", yz_px(spear_yz),
-                  lambda y, z: max(0.045, 0.128 - 0.18 * max(0.0, y - 0.56)),
+                  lambda y, z: max(0.048, 0.132 - 0.175 * max(0.0, y - 0.55)),
                   thickness=0.0032, resolution=0.007, side=-1)
     left = mirror_x(right, "tail_cowl_l_36041b")
     _comp(asm, 1, "tail_cowl_right", "Candy Lime Green upswept right tail cowl (36041)",
           right, lime_green(), (-1, 0.3, 0.2), 0.10, smooth_deg=48)
     _comp(asm, 2, "tail_cowl_left", "Candy Lime Green upswept left tail cowl (36041B)",
           left, lime_green(), (1, 0.3, 0.2), 0.10, smooth_deg=48)
+
+    # Matte-black lower tail subframe enclosure fairings (36041C/D) eliminating open under-pillion gaps
+    undertail_yz = [
+        (0.475, 0.742), (0.538, 0.822), (0.708, 0.892), (0.858, 0.952),
+        (0.882, 0.935), (0.765, 0.868), (0.618, 0.785), (0.520, 0.722),
+    ]
+    ut_r = panel("tail_lower_r_36041c", yz_px(undertail_yz),
+                 lambda y, z: max(0.042, 0.126 - 0.175 * max(0.0, y - 0.54)),
+                 thickness=0.0032, resolution=0.008, side=-1)
+    ut_l = mirror_x(ut_r, "tail_lower_l_36041d")
 
     bridge_st = [
         (0.790, 1.000, 0.964, 0.082),
@@ -916,6 +958,12 @@ def _tail_cowl():
           bridge, spark_black(), (0, 0.4, 1), 0.12, smooth_deg=45)
 
     n = 4
+    _comp(asm, n, "lower_tail_enclosure_right", "Right matte-black lower tail subframe cover (36041C)",
+          ut_r, "plastic_black_textured", (-1, 0.2, -0.3), 0.08, smooth_deg=45)
+    n += 1
+    _comp(asm, n, "lower_tail_enclosure_left", "Left matte-black lower tail subframe cover (36041D)",
+          ut_l, "plastic_black_textured", (1, 0.2, -0.3), 0.08, smooth_deg=45)
+    n += 1
     for b_i, (bx, by, bz) in enumerate((
         (-0.114, 0.585, 0.865),
         (0.114, 0.585, 0.865),
@@ -982,31 +1030,33 @@ def _rear_fender():
         pivot=(0.0, px_y(240), px_z(460)), explode_dir=(0, 1, -0.3), explode_dist=0.20,
     )
 
-    tray = geom.box("rear_undertray_35023a", (0.175, 0.300, 0.028),
-                    center=(0.0, 0.725, 0.915))
-    geom.bevel(tray, 0.010, segments=2)
-    geom.apply_modifiers(tray)
+    # Moulded undertray + curved forward wheel-arch splash shield behind rear shock (35023A)
+    tray_main = geom.box("rear_undertray_35023a", (0.195, 0.350, 0.032),
+                         center=(0.0, 0.705, 0.905))
+    geom.bevel(tray_main, 0.010, segments=2)
+    geom.apply_modifiers(tray_main)
+    arch_apron = geom.box("rear_wheel_arch_shield", (0.178, 0.012, 0.245))
+    geom.transform(arch_apron, rotation_deg=(-36, 0, 0), location=(0.0, 0.485, 0.745))
+    tray = geom.join([tray_main, arch_apron], "undertail_and_wheel_arch_35023a")
     _comp(asm, 1, "undertail_inner_fender",
-          "Moulded PP under-tail inner mudguard & ECU tray (35023A)",
+          "Moulded PP under-tail inner mudguard, wheel-arch shield & ECU tray (35023A)",
           tray, "plastic_black_textured", (0, 0, -1), 0.04)
 
     n = 2
-    for s, side, pno in ((-1, "right", "35019"), (1, "left", "35019A")):
-        spar = geom.join([
-            geom.tube(f"rf_upper_spar_{side}", [
-                (s * 0.044, 0.815, 0.905),
-                (s * 0.034, 0.955, 0.845),
-                (s * 0.026, 1.035, 0.785),
-                (s * 0.022, 1.115, 0.635),
-            ], 0.010, segments=8),
-            geom.tube(f"rf_lower_strut_{side}", [
-                (s * 0.042, 0.840, 0.875),
-                (s * 0.028, 1.015, 0.775),
-            ], 0.007, segments=8),
-        ], f"rf_spar_{side}")
+    hanger_yz = [
+        (0.785, 0.935), (0.945, 0.875), (1.055, 0.802), (1.125, 0.635),
+        (1.095, 0.625), (1.015, 0.752), (0.835, 0.855), (0.775, 0.888),
+    ]
+    truss_cut = [(0.855, 0.892), (0.985, 0.825), (0.975, 0.795), (0.850, 0.868)]
+    blade_r = panel("rf_blade_right", yz_px(hanger_yz),
+                    lambda y, z: max(0.022, 0.062 - 0.11 * max(0.0, y - 0.78)),
+                    thickness=0.008, resolution=0.008, side=-1)
+    geom.boolean_difference(blade_r, [geom.prism("rf_truss_win_r", truss_cut, -0.055, 0.095)])
+    blade_l = mirror_x(blade_r, "rf_blade_left")
+    for s, side, pno, spar in ((-1, "right", "35019", blade_r), (1, "left", "35019A", blade_l)):
         _comp(asm, n, f"hanger_spar_{side}",
-              f"Trussed rear fender hanger half, {side} ({pno})",
-              spar, "plastic_black_textured", (s, 0.3, -0.2), 0.08)
+              f"Sculpted trussed rear fender hanger blade, {side} ({pno})",
+              spar, "plastic_black_textured", (s, 0.3, -0.2), 0.08, smooth_deg=38)
         n += 1
 
     brkt = geom.box("plate_bracket_11057", (0.176, 0.005, 0.095))
