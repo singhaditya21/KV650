@@ -8,6 +8,8 @@ on:
     branches: [master]
     paths:
       - 'web/**'
+      - 'tools/validate-glb.mjs'
+      - 'package.json'
       - '.github/workflows/deploy-pages.yml'
   workflow_dispatch:
 
@@ -30,9 +32,17 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: web/package-lock.json
-      - run: npm ci --prefix web
-      - run: npm --prefix web run build
+          cache-dependency-path: |
+            package-lock.json
+            web/package-lock.json
+      - name: Install root validator dependencies
+        run: npm ci
+      - name: Enforce Khronos glTF 2.0 & KV650 BOM quality gate (0 errors, 0 warnings)
+        run: node tools/validate-glb.mjs web/public/models/kv650.glb
+      - name: Install web dependencies & build production bundle
+        run: |
+          npm ci --prefix web
+          npm --prefix web run build
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:

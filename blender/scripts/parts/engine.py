@@ -340,8 +340,22 @@ def _cylinder_block():
         ], segments=36, axis="Z", closed_profile=True)
         geom.transform(wj, location=(s * PITCH / 2, 0.0, 0.0))
         geom.boolean_difference(block, [wj])
+    # Raised 100x machined displacement boss & 3D die-cast '649cm³' stamp + right water-jacket inlet spigot.
+    disp_pad = geom.box("cyl_disp_pad", (0.0032, 0.032, 0.0092),
+                        center=(-w / 2 - 0.0012, -0.024, 0.0082))
+    geom.bevel(disp_pad, 0.0008, segments=2)
+    geom.apply_modifiers(disp_pad)
+    disp_txt = hw_lib.place_planar(
+        hw_lib.embossed_label("cyl_disp_stamp", "649CM³", char_h=0.0040, stroke_w=0.00066, relief=0.00065),
+        (-w / 2 - 0.0028, -0.024, 0.0082), (-1, 0, 0), (0, -1, 0),
+    )
+    wj_spigot = geom.cylinder_between(
+        "cyl_wj_spigot", (-w / 2 + 0.002, -h / 2 + 0.014, 0.026),
+        (-w / 2 - 0.014, -h / 2 - 0.006, 0.016), 0.0115, segments=18,
+    )
+    block = geom.join([block, disp_pad, disp_txt, wj_spigot], "cylinder_block_11005")
     _on_cylinder(block, BLOCK_BASE)
-    add("cylinder_casting", "Twin-bore die-cast aluminium cylinder block (11005, 2 x 83.0 mm)",
+    add("cylinder_casting", "Twin-bore die-cast aluminium cylinder block (11005, 2 x 83.0 mm, 649 cm³)",
         block, "engine_black", CYL_AXIS, 0.08)
 
     # Multi-layer cylinder base gasket (11061) with twin 83 mm bores & cam-chain tunnel.
@@ -757,6 +771,19 @@ def _clutch_cover():
         geom.cylinder("cc_port_sight", 0.012, 0.016, segments=24, axis="X", center=(x_face - 0.011, 0.0195, 0.3435)),
     ]
     geom.boolean_difference(cover, ports)
+    # 100x raised oil-capacity stamp ('1.9L') & upper/lower oil-level gauge ticks beside sight glass (52005).
+    oil_marks = [
+        geom.material(
+            hw_lib.place_planar(
+                hw_lib.embossed_label("cc_oil_stamp", "1.9L", char_h=0.0036, stroke_w=0.00060, relief=0.00055),
+                (x_face - 0.0110, 0.0465, 0.3435), (-1, 0, 0), (0, -1, 0),
+            ), _black()),
+        geom.material(geom.box("cc_lvl_hi", (0.0014, 0.0055, 0.0009),
+                               center=(x_face - 0.0112, 0.0345, 0.3498)), _black()),
+        geom.material(geom.box("cc_lvl_lo", (0.0014, 0.0055, 0.0009),
+                               center=(x_face - 0.0112, 0.0345, 0.3372)), _black()),
+    ]
+    cover = geom.join([cover] + oil_marks, "clutch_cover_casting")
 
     asm = parts.register_assembly(
         SYSTEM, 5, "clutch_cover", "Clutch cover assembly, right side (fiche E1431)",

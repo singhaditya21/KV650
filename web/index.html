@@ -2,25 +2,47 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>KV650 — KLE650 3D Engineering CAD, BOM &amp; Teardown</title>
-    <meta name="description" content="100x screw-level 3D mechanical engineering CAD workstation, stencil-hatched cross-section slicer, feature-snapping Vernier caliper, guided workshop procedures, hierarchical bill of materials and kinematics analyzer for the Kawasaki Versys 650 (KLE650)." />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>KV650 — 100× 3D Mechanical CAD, Live CAE &amp; BOM Teardown (KLE650)</title>
+    <meta name="description" content="1,242-part 100x screw-level 3D mechanical engineering CAD &amp; live WebGL CAE workstation for the Kawasaki Versys 650 (KLE650): stencil-hatched cross-sections, feature-snapping Vernier caliper, thermal &amp; von Mises stress shaders, workshop procedures, and helical teardown." />
     <meta name="theme-color" content="#2f7d4f" />
+    <link rel="canonical" href="https://singhaditya21.github.io/KV650/" />
+
+    <!-- OpenGraph / LinkedIn / Reddit / Hacker News -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="KV650 Engineering CAD Workstation" />
+    <meta property="og:url" content="https://singhaditya21.github.io/KV650/" />
+    <meta property="og:title" content="KV650 — 100× Screw-Level 3D Mechanical CAD, Live CAE &amp; BOM Teardown" />
+    <meta property="og:description" content="1,242-part deterministic 3D CAD &amp; real-time WebGL continuum-mechanics workstation for the 649 cc Kawasaki Versys 650: ISO 128 cross-sections, Vernier metrology, live thermal/stress shaders &amp; helical teardown." />
+    <meta property="og:image" content="https://singhaditya21.github.io/KV650/og-preview.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="KV650 100x 3D Mechanical CAD, Stencil Cross-Section, Live CAE &amp; BOM Workstation" />
+
+    <!-- X / Twitter Large Summary Card -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="KV650 — 100× Screw-Level 3D Mechanical CAD, Live CAE &amp; BOM Teardown" />
+    <meta name="twitter:description" content="1,242-part deterministic 3D CAD &amp; real-time WebGL CAE workstation for the 649 cc KLE650: ISO 128 cross-sections, Vernier metrology &amp; helical teardown." />
+    <meta name="twitter:image" content="https://singhaditya21.github.io/KV650/og-preview.png" />
+
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232f7d4f'/%3E%3Ccircle cx='9' cy='20' r='5' fill='none' stroke='white' stroke-width='2.4'/%3E%3Ccircle cx='23' cy='20' r='5' fill='none' stroke='white' stroke-width='2.4'/%3E%3Cpath d='M9 20 14 12h6l3 8' fill='none' stroke='white' stroke-width='2.4' stroke-linejoin='round'/%3E%3C/svg%3E" />
     <link rel="stylesheet" href="./src/style.css" />
   </head>
   <body>
     <div id="app">
-      <aside id="sidebar">
+      <div id="drawer-backdrop" hidden></div>
+      <aside id="sidebar" aria-label="Engineering Bill of Materials drawer">
         <header>
           <div class="title-row">
             <h1>KV650</h1>
             <div class="export-btns">
+              <button type="button" id="share-view" title="Copy deep-link URL preserving active part, camera, zoom, section, CAE &amp; teardown state">Share</button>
               <button type="button" id="export-blueprint" title="Export 2200×1480 ISO Technical Blueprint Drawing Sheet (.png)">Blueprint</button>
-              <button type="button" id="export-csv" title="Download full 1,230+ item Engineering BOM &amp; Torques (.csv)">BOM CSV</button>
+              <button type="button" id="export-csv" title="Download full 1,240+ item Engineering BOM &amp; Torques (.csv)">BOM CSV</button>
+              <button type="button" id="sidebar-close" class="mobile-only" aria-label="Close BOM drawer">×</button>
             </div>
           </div>
-          <p class="sub">KLE650 649 cc parallel-twin CAD teardown &amp; metrology</p>
+          <p class="sub">KLE650 649 cc parallel-twin CAD, CAE &amp; metrology</p>
           <div id="bom-stats" class="stats-strip" aria-live="polite">Loading BOM…</div>
         </header>
         <div id="parts-panel">
@@ -42,6 +64,10 @@
       </aside>
       <main id="stage">
         <div id="viewport"></div>
+
+        <button type="button" id="mobile-bom-btn" class="mobile-only" aria-expanded="false" aria-controls="sidebar">
+          ☰ BOM
+        </button>
 
         <div id="scale-hud" aria-label="Optical magnification, CAD projection and tools">
           <div class="zoom-top">
@@ -79,6 +105,18 @@
           </div>
           <div id="caliper-delta" class="caliper-sub">Click Point A on any surface, fastener, or sectioned bore</div>
         </div>
+
+        <section id="cae-legend" hidden aria-live="polite">
+          <div class="cae-head">
+            <strong id="cae-title">CAE Thermal (°C)</strong>
+            <span id="cae-peak" class="cae-peak">Peak 30 °C</span>
+          </div>
+          <div id="cae-bar" class="cae-bar thermal"></div>
+          <div id="cae-ticks" class="cae-ticks">
+            <span>30</span><span>220</span><span>430</span><span>620</span><span>780 °C</span>
+          </div>
+          <div id="cae-hotspot" class="cae-sub">Start engine or apply brakes for live field</div>
+        </section>
 
         <section id="procedure-hud" hidden aria-live="polite">
           <div class="proc-head">
@@ -152,6 +190,8 @@
               <option value="xray">X-ray</option>
               <option value="ghost">Ghost</option>
               <option value="wireframe">Wireframe</option>
+              <option value="cae_thermal">CAE Thermal (°C)</option>
+              <option value="cae_stress">CAE Stress (MPa)</option>
             </select>
           </label>
           <label class="toggle">Bodywork
@@ -199,7 +239,11 @@
         </div>
 
         <section id="card" hidden aria-live="polite"></section>
-        <div id="status">Loading model…</div>
+        <div id="status" role="status" aria-live="polite">
+          <div class="status-title">KV650 CAD · Streaming 3D Assembly</div>
+          <div class="status-track"><div id="status-bar" class="status-fill" style="width: 4%"></div></div>
+          <div id="status-text" class="status-meta">Connecting to 1,242-part glTF binary…</div>
+        </div>
       </main>
     </div>
     <script type="module" src="./src/main.js"></script>

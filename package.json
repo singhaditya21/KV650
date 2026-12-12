@@ -8,6 +8,7 @@
     "model:render": "blender -b --factory-startup --python-exit-code 1 -P blender/scripts/render.py --",
     "model:optimize": "node tools/dedup-meshes.mjs build/kv650_raw.glb build/kv650_dedup.glb && gltf-transform optimize build/kv650_dedup.glb build/kv650_opt.glb --compress false --texture-compress webp --join false --flatten false --instance false --palette false --simplify false && gltf-transform quantize build/kv650_opt.glb build/kv650_q.glb --quantization-volume mesh --quantize-position 16 --quantize-normal 12 && gltf-transform meshopt build/kv650_q.glb build/kv650.glb --level high && rm -f build/kv650_dedup.glb build/kv650_opt.glb build/kv650_q.glb",
     "model:validate": "node tools/validate-glb.mjs build/kv650.glb",
+    "model:audit": "blender -b --factory-startup --python-exit-code 1 -P tools/audit-silhouettes.py --",
     "model": "npm run model:build && npm run model:optimize && npm run model:validate",
     "model:test": "npm run model:build -- --test && npm run model:optimize && node tools/validate-glb.mjs build/kv650.glb --allow-test",
     "web:model": "npm run model && mkdir -p web/public/models && cp build/kv650.glb web/public/models/kv650.glb",

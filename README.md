@@ -6,13 +6,16 @@ An interactive 3D mechanical CAD workstation, `100×` screw-level teardown, hier
 
 > **Disclaimer:** This is an unofficial personal engineering project. It is not affiliated with, endorsed by, or sponsored by Kawasaki Heavy Industries or India Kawasaki Motors. Specifications, fastener sizes, and tightening torques are reference values compiled from published sources and should always be verified against an official Kawasaki service manual.
 
-## Engineering Scope (`1,239` BOM Items · `94` Assemblies)
+## Engineering Scope (`1,242` BOM Items · `94` Assemblies)
 
-This is a **mechanical engineering CAD inspection tool**, not a consumer showroom configurator:
+This is a **mechanical engineering CAD & CAE inspection tool**, not a consumer showroom configurator:
 
-- **100× Macro Zoom, Orthographic Blueprints, ISO Drawing Export & Physical Scale HUD**:
-  - Continuous optical/orbit zoom from `1×` whole-bike elevation (`~2.7 m` span) past `100×` macro magnification (`~27 mm` span — inspecting individual `M6` helical male threads, **internal 60° tapped female V-threads with 45° countersinks and 118° drill-point bottoms**, broached Allen sockets, cross-drilled hydraulic banjo ports, circlip lugs, and ball-bearing races) with an adaptive `0.4 mm` near plane, quick-zoom presets (`1×`, `10×`, `50×`, `100×`), and a live millimetre scale bar.
-  - One-click **Perspective (`Persp`) / Orthographic (`Ortho`)** blueprint projection (`O` key) plus **1-click `2200×1480` ISO Technical Blueprint Sheet (`.png`)** and **complete `1,239`-item BOM & Torque Schedule (`.csv`)** exports.
+- **100× Macro Zoom, Embossed Die-Cast Markings, TIG Welds, Orthographic Blueprints & Export**:
+  - Continuous optical/orbit zoom from `1×` whole-bike elevation (`~2.7 m` span) past `100×` macro magnification (`~27 mm` span — inspecting individual `M6` helical male threads, **internal 60° tapped female V-threads with 45° countersinks and 118° drill-point bottoms**, **3D embossed die-cast markings (`649CM³`, `1.9L`, `USE ONLY DOT 4`)**, **stacked-dime TIG frame weld fillets**, **toroidal vulcanized `120/70ZR17` & `160/60ZR17` tyre sidewall spec bands**, broached Allen sockets, cross-drilled hydraulic banjo ports, circlip lugs, and ball-bearing races) with an adaptive `0.4 mm` near plane, quick-zoom presets (`1×`, `10×`, `50×`, `100×`), and a live millimetre scale bar.
+  - One-click **Perspective (`Persp`) / Orthographic (`Ortho`)** blueprint projection (`O` key), **1-click `Share` deep-links** (preserving part, camera, zoom, section, CAE mode, explosion & workshop step), **`2200×1480` ISO Technical Blueprint Sheet (`.png`)**, and **complete `1,242`-item BOM & Torque Schedule (`.csv`)** exports.
+- **Real-Time Interactive WebGL CAE Physics (`CAE Thermal °C` & `CAE Stress MPa`)**:
+  - **`CAE Thermal (°C)` (`30 → 780 °C`, Ironbow colormap)**: Coupled live to engine RPM, load, coolant warm-up, `95 °C` radiator fan activation, and braking kinetic dissipation — visualizing combustion dome & exhaust port heat, 1D radial Fourier conduction across the `4.7 mm` cylinder liners into the open-deck water jackets, cross-flow radiator cooling, air-gapped muffler shield insulation, and `300 mm / 250 mm` petal rotor swept-annulus flash heating.
+  - **`CAE Stress (MPa)` (`0 → 360 MPa`, ISO von Mises colormap)**: Coupled live to crank-angle-resolved `180°`-twin Wiebe cylinder firing pressure $P(\theta)$ + $\omega^2 R$ reciprocating inertia across pistons, forged I-beam con-rods, hollow crankpins & `M10` head bolts, Euler–Bernoulli fork & steering-head bending under braking, laydown shock spring Wahl torsional shear under `145 mm` rear travel, and `520` chain upper-span tractive tension. Both CAE modes slice cleanly with `Section: X / Y / Z`.
 - **WebGL2 Stencil-Hatched 3D Cross-Sections & Feature-Snapping Vernier Metrology**:
   - Live **`X / Y / Z` 3D Cross-Section Plane Slicer** (`Flip` + `1 mm` precision offset readout) with **WebGL2 stencil-buffer solid section caps & anti-aliased ISO 128 45° metallic cross-hatching**, slicing straight through the `83.0 mm` cylinder liners, **open-deck figure-8 coolant water jackets**, **pent-roof combustion chamber domes**, hollow-drilled crankpins, Showa SFF fork cartridges, Bosch ABS block, and wheel hubs with section-aware raycast picking.
   - **Feature-Snapping 3D Vernier Caliper & 3-Point Protractor (`Measure` / `M` key)**: Snaps pins to fastener/bearing centerlines, reports **cylindrical bore/thread/rotor diameters (`⌀`)** on first click, measures **2-point 3D spans (`0.01 mm` resolution + `ΔX / ΔH / ΔL`)** and **3-point 3D angles (`∠` in degrees)**, and supports **multi-dimension pinning (`Pin`)** onto the 3D scene.
@@ -38,6 +41,7 @@ This is a **mechanical engineering CAD inspection tool**, not a consumer showroo
 npm install && npm --prefix web install
 npm run web:model     # build in Blender, deduplicate hardware meshes, optimize (16-bit Meshopt), validate & copy
 npm run model:test    # run fast Blender + validator smoke test
+npm run model:audit   # run local 3D envelope & multi-view studio silhouette IoU audit (0.79-0.81 IoU)
 npm run web:dev       # run Vite dev server at http://localhost:5173
 npm run web:build     # build static production bundle in web/dist/
 ```
@@ -51,5 +55,7 @@ The repository includes the latest built model (`web/public/models/kv650.glb`), 
 - [`blender/`](blender/README.md): Python modeling pipeline, threaded hardware builders, and part scripts
 - [`references/`](references/README.md): dimensions, fiche manifest, and calibrated reference cameras
 - `tools/dedup-meshes.mjs`: Euclidean rigid-transform shared fastener mesh deduplicator
-- `tools/validate-glb.mjs`: Khronos glTF + KV650 engineering BOM validator
-- `web/`: Three.js + Vite engineering CAD visualizer (`viewer.js`, `cad.js`, `procedures.js`, `export.js`, `rig.js`, `cables.js`, `chain.js`, `dashboard.js`)
+- `tools/validate-glb.mjs`: Khronos glTF + KV650 engineering BOM validator (enforced in GitHub Actions CI)
+- `tools/audit-silhouettes.py`: local deterministic 3D envelope & multi-view studio silhouette IoU auditor
+- `web/`: Three.js + Vite engineering CAD & CAE workstation (`viewer.js`, `cad.js`, `cae.js`, `procedures.js`, `export.js`, `rig.js`, `cables.js`, `chain.js`, `dashboard.js`)
+- [`LICENSE`](LICENSE): MIT License with non-affiliation & workshop manual verification notice

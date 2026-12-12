@@ -13,6 +13,7 @@ from kv650 import materials, parts, refs, textures, uv
 # material name -> (texture, normal strength, tiles per metre or None for 0-1 UVs)
 FINISHES = {
     "tyre_rubber": ("tread", 1.0, None),
+    "tyre_rubber_rear": ("tread_rear", 1.0, None),
     "disc_steel": ("turned", 0.6, None),
     "radiator_core": ("fins", 0.8, 7.7),            # one tile = 130 mm, fins at 2 mm pitch
     "engine_black": ("cast", 0.5, 6.0),
@@ -39,9 +40,9 @@ def build():
     for obj in parts.meshes():
         names = {m.name for m in obj.data.materials if m}
         if obj.name in TYRES:
-            xs = [(obj.matrix_world @ v.co).x for v in obj.data.vertices]
+            _, height, bead_r, _ = refs.FRONT_TYRE if "front" in obj.name else refs.REAR_TYRE
             centre = obj.matrix_world.translation
-            uv.cylindrical_x(obj, (centre.y, centre.z), min(xs), max(xs))
+            uv.tyre_toroidal(obj, (centre.y, centre.z), bead_r, height)
         elif obj.name in DISCS:
             size, centre = DISCS[obj.name]
             uv.planar_x(obj, (centre[1], centre[2]), size)

@@ -17,6 +17,9 @@ import { Chain } from './chain.js';
 import { FlexCables } from './cables.js';
 import { Dashboard } from './dashboard.js';
 import { CadOverlay, SectionStencilPass } from './cad.js';
+import { CaeEngine } from './cae.js';
+
+const EXPECTED_GLB_BYTES = 13_750_000;
 
 // Reference 1.0x camera distance (metres) at 32 deg vertical FOV: whole-motorcycle side elevation.
 // At 100x magnification, camera distance is 0.048 m (48 mm), framing ~27 mm horizontally.
@@ -81,10 +84,14 @@ export class Viewer {
     this.teardownDir = 1;
     this.procOverrides = null;
     this._awakeFrames = 60;
+    this._slowFrameStreak = 0;
+    this._gpuSteppedDown = false;
+    this.cae = new CaeEngine();
     this.listeners = { select: [], isolate: [], explode: [] };
 
+    const isMobile = window.matchMedia?.('(max-width: 960px)').matches;
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobile ? 1.5 : 2));
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 0.98;
     renderer.shadowMap.enabled = true;
@@ -146,6 +153,15 @@ export class Viewer {
     controls.addEventListener('change', () => this.markDirty(18));
     renderer.domElement.addEventListener('pointerdown', () => this.markDirty(24));
     renderer.domElement.addEventListener('wheel', () => this.markDirty(30), { passive: true });
+    renderer.domElement.addEventListener('webglcontextlost', (e) => {
+      e.preventDefault();
+      this.onContextLost?.(true);
+    });
+    renderer.domElement.addEventListener('webglcontextrestored', () => {
+      this.onContextLost?.(false);
+      this.resize();
+      this.markDirty(60);
+    });
 
     this.cad = new CadOverlay(this, serviceData);
 
@@ -266,7 +282,12 @@ export class Viewer {
   async load(url, onProgress) {
     const loader = new GLTFLoader();
     loader.setMeshoptDecoder(MeshoptDecoder);
-    const gltf = await loader.loadAsync(url, (e) => onProgress?.(e.total ? e.loaded / e.total : 0));
+    const gltf = await loader.loadAsync(url, (e) => {
+      const loaded = e.loaded || 0;
+      const total = e.total || EXPECTED_GLB_BYTES;
+      const fraction = Math.min(0.99, loaded / Math.max(1, total));
+      onProgress?.({ loaded, total: e.total || 0, expected: total, fraction });
+    });
     const root = gltf.scene;
     root.traverse((o) => {
       if (o.isMesh) {
@@ -310,6 +331,7 @@ export class Viewer {
     this.scene.add(root);
     this.root = root;
     root.updateWorldMatrix(true, true);
+    this.cae.bindParts(this.parts);
 
     const box = new THREE.Box3();
     const size = new THREE.Vector3();
@@ -582,21 +604,28 @@ export class Viewer {
       color: '#56616b', wireframe: true, transparent: true, opacity: 0.35,
     });
     const mode = this.mode || 'solid';
+    const caeMat = this.cae.materialForMode(mode);
     const inside = (code) => {
       for (let c = code; c; c = this.parts.get(c)?.parentCode) if (c === this.selected) return true;
       return false;
     };
     for (const [code, p] of this.parts) {
       const keep = !!this.selected && inside(code);
-      let look = 'original';
+      let look = caeMat && code !== 'SYS-F_15_tft_display' ? 'cae' : 'original';
       if (this.bodyworkMode === 'ghosted' && p.system === 'SYS-E' && !keep) look = 'ghost';
       if (mode === 'xray' && (CUTAWAY_HIDE.includes(p.top) || XRAY_EXTRA.includes(p.top)) && !keep) look = 'ghost';
       if (mode === 'ghost' && !keep && (this.selected || CUTAWAY_HIDE.includes(p.top))) look = 'ghost';
       if (mode === 'wireframe' && !keep) look = 'wire';
       for (const m of p.meshes) {
-        m.mesh.material = look === 'ghost' ? this.ghostMat : look === 'wire' ? this.wireMat : m.material;
+        m.mesh.material = look === 'ghost'
+          ? this.ghostMat
+          : look === 'wire'
+            ? this.wireMat
+            : look === 'cae'
+              ? caeMat
+              : m.material;
         m.mesh.castShadow = look === 'original';
-        m.mesh.renderOrder = look === 'original' ? 0 : 1;
+        m.mesh.renderOrder = (look === 'ghost' || look === 'wire') ? 1 : 0;
       }
     }
   }
@@ -727,11 +756,27 @@ export class Viewer {
   _bindPicking() {
     const ray = new THREE.Raycaster();
     const ndc = new THREE.Vector2();
+    const activePointers = new Set();
+    let multiTouchGesture = false;
     let down = null;
     const el = this.renderer.domElement;
-    el.addEventListener('pointerdown', (e) => { down = [e.clientX, e.clientY]; });
+    el.addEventListener('pointerdown', (e) => {
+      activePointers.add(e.pointerId);
+      if (activePointers.size > 1) {
+        multiTouchGesture = true;
+        down = null;
+        return;
+      }
+      multiTouchGesture = false;
+      down = [e.clientX, e.clientY, e.pointerId];
+    });
+    const clearPtr = (e) => { activePointers.delete(e.pointerId); };
+    el.addEventListener('pointercancel', clearPtr);
     el.addEventListener('pointerup', (e) => {
-      if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 4) return;
+      activePointers.delete(e.pointerId);
+      if (multiTouchGesture || !down || down[2] !== e.pointerId) return;
+      const tol = e.pointerType === 'touch' ? 12 : 5;
+      if (Math.hypot(e.clientX - down[0], e.clientY - down[1]) > tol) return;
       const r = el.getBoundingClientRect();
       ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
       ray.setFromCamera(ndc, this.camera);
@@ -792,7 +837,8 @@ export class Viewer {
       this._applyTransforms(anim);
       if (this.root) this.root.updateWorldMatrix(true, true);
       this.cad.updateFrame();
-      this.onTick?.(this.rig.readouts(), this.zoomMetrics());
+      const caeSummary = this.cae.update(dt, this.rig, this.cad.activeClipPlane(), this.mode || 'solid');
+      this.onTick?.(this.rig.readouts(), this.zoomMetrics(), caeSummary);
     }
     this.composer.render();
   }
@@ -831,11 +877,27 @@ export class Viewer {
     }
 
     const activeSim = this.isolated
-      || (this.rig && (this.rig.state.running || this.rig.engine.mode !== 'off' || this.rig.cooling.fanSpeed > 0.01));
+      || (this.rig && (this.rig.state.running || this.rig.engine.mode !== 'off' || this.rig.cooling.fanSpeed > 0.01))
+      || (this.mode === 'cae_thermal' && this.cae.brakeHeat > 0.008 && (this.rig?.state.brake || 0) === 0);
     if (activeSim) this.markDirty(8);
 
     // Demand-driven idle-0% GPU sleep: when camera, kinematics, damping & tweens have settled, skip rendering!
-    if (this._awakeFrames <= 0) return;
+    if (this._awakeFrames <= 0) {
+      this._slowFrameStreak = 0;
+      return;
+    }
+    if (!this._gpuSteppedDown && dt > 0.042 && dt < 0.099) {
+      this._slowFrameStreak++;
+      if (this._slowFrameStreak >= 28) {
+        this._gpuSteppedDown = true;
+        this.renderer.setPixelRatio(1);
+        this.aoWanted = false;
+        this.gtao.enabled = false;
+        this.resize();
+      }
+    } else {
+      this._slowFrameStreak = 0;
+    }
     this._awakeFrames--;
     this._stepAndRender(dt);
   }

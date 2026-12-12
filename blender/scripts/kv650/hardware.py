@@ -926,3 +926,154 @@ def coil_spring(name, mean_d, wire_d, free_length, coils, closed_ends=True):
             z = free_length * f
         pts.append((r * math.cos(a), r * math.sin(a), z))
     return geom.tube(name, pts, wire_d / 2, segments=12, smooth=False)
+
+
+# ---------------------------------------------------------------- 100x cast markings & TIG welds
+
+# Clean single-line industrial die-casting stroke font in normalized [0..1] x [0..1] glyph box.
+_GLYPH_STROKES = {
+    "0": [((0.15, 0.08), (0.85, 0.08)), ((0.85, 0.08), (0.85, 0.92)),
+          ((0.85, 0.92), (0.15, 0.92)), ((0.15, 0.92), (0.15, 0.08))],
+    "1": [((0.28, 0.76), (0.55, 0.94)), ((0.55, 0.94), (0.55, 0.06)), ((0.25, 0.06), (0.82, 0.06))],
+    "2": [((0.15, 0.78), (0.35, 0.94)), ((0.35, 0.94), (0.78, 0.94)), ((0.78, 0.94), (0.86, 0.72)),
+          ((0.86, 0.72), (0.14, 0.08)), ((0.14, 0.08), (0.88, 0.08))],
+    "3": [((0.16, 0.92), (0.84, 0.92)), ((0.84, 0.92), (0.52, 0.54)), ((0.52, 0.54), (0.86, 0.38)),
+          ((0.86, 0.38), (0.78, 0.08)), ((0.78, 0.08), (0.16, 0.08))],
+    "4": [((0.72, 0.06), (0.72, 0.94)), ((0.72, 0.94), (0.12, 0.32)), ((0.12, 0.32), (0.90, 0.32))],
+    "5": [((0.84, 0.92), (0.18, 0.92)), ((0.18, 0.92), (0.16, 0.54)), ((0.16, 0.54), (0.82, 0.50)),
+          ((0.82, 0.50), (0.82, 0.10)), ((0.82, 0.10), (0.16, 0.08))],
+    "6": [((0.78, 0.92), (0.22, 0.92)), ((0.22, 0.92), (0.14, 0.10)), ((0.14, 0.10), (0.84, 0.10)),
+          ((0.84, 0.10), (0.84, 0.50)), ((0.84, 0.50), (0.16, 0.50))],
+    "7": [((0.14, 0.92), (0.86, 0.92)), ((0.86, 0.92), (0.38, 0.06))],
+    "8": [((0.18, 0.52), (0.18, 0.92)), ((0.18, 0.92), (0.82, 0.92)), ((0.82, 0.92), (0.82, 0.52)),
+          ((0.18, 0.52), (0.82, 0.52)), ((0.14, 0.52), (0.14, 0.08)), ((0.14, 0.08), (0.86, 0.08)),
+          ((0.86, 0.08), (0.86, 0.52))],
+    "9": [((0.84, 0.50), (0.16, 0.50)), ((0.16, 0.50), (0.16, 0.92)), ((0.16, 0.92), (0.84, 0.92)),
+          ((0.84, 0.92), (0.84, 0.08)), ((0.84, 0.08), (0.22, 0.08))],
+    "A": [((0.12, 0.06), (0.50, 0.94)), ((0.50, 0.94), (0.88, 0.06)), ((0.26, 0.38), (0.74, 0.38))],
+    "C": [((0.84, 0.84), (0.22, 0.92)), ((0.22, 0.92), (0.14, 0.50)), ((0.14, 0.50), (0.22, 0.08)),
+          ((0.22, 0.08), (0.84, 0.16))],
+    "D": [((0.16, 0.08), (0.16, 0.92)), ((0.16, 0.92), (0.68, 0.92)), ((0.68, 0.92), (0.86, 0.68)),
+          ((0.86, 0.68), (0.86, 0.32)), ((0.86, 0.32), (0.68, 0.08)), ((0.68, 0.08), (0.16, 0.08))],
+    "E": [((0.84, 0.92), (0.16, 0.92)), ((0.16, 0.92), (0.16, 0.08)), ((0.16, 0.08), (0.84, 0.08)),
+          ((0.16, 0.52), (0.72, 0.52))],
+    "I": [((0.50, 0.08), (0.50, 0.92)), ((0.26, 0.92), (0.74, 0.92)), ((0.26, 0.08), (0.74, 0.08))],
+    "L": [((0.18, 0.92), (0.18, 0.08)), ((0.18, 0.08), (0.84, 0.08))],
+    "M": [((0.12, 0.06), (0.12, 0.94)), ((0.12, 0.94), (0.50, 0.38)), ((0.50, 0.38), (0.88, 0.94)),
+          ((0.88, 0.94), (0.88, 0.06))],
+    "N": [((0.14, 0.06), (0.14, 0.94)), ((0.14, 0.94), (0.86, 0.06)), ((0.86, 0.06), (0.86, 0.94))],
+    "O": [((0.16, 0.10), (0.84, 0.10)), ((0.84, 0.10), (0.84, 0.90)), ((0.84, 0.90), (0.16, 0.90)),
+          ((0.16, 0.90), (0.16, 0.10))],
+    "R": [((0.16, 0.06), (0.16, 0.92)), ((0.16, 0.92), (0.80, 0.92)), ((0.80, 0.92), (0.80, 0.54)),
+          ((0.80, 0.54), (0.16, 0.54)), ((0.52, 0.54), (0.86, 0.06))],
+    "S": [((0.82, 0.88), (0.20, 0.92)), ((0.20, 0.92), (0.16, 0.54)), ((0.16, 0.54), (0.84, 0.46)),
+          ((0.84, 0.46), (0.80, 0.08)), ((0.80, 0.08), (0.16, 0.12))],
+    "T": [((0.10, 0.92), (0.90, 0.92)), ((0.50, 0.92), (0.50, 0.06))],
+    "U": [((0.16, 0.94), (0.16, 0.10)), ((0.16, 0.10), (0.84, 0.10)), ((0.84, 0.10), (0.84, 0.94))],
+    "Y": [((0.14, 0.94), (0.50, 0.48)), ((0.86, 0.94), (0.50, 0.48)), ((0.50, 0.48), (0.50, 0.06))],
+    "Z": [((0.14, 0.92), (0.86, 0.92)), ((0.86, 0.92), (0.14, 0.08)), ((0.14, 0.08), (0.86, 0.08))],
+    ".": [((0.42, 0.06), (0.58, 0.06)), ((0.50, 0.02), (0.50, 0.16))],
+    "-": [((0.20, 0.50), (0.80, 0.50))],
+    "/": [((0.18, 0.06), (0.82, 0.94))],
+    "³": [((0.18, 0.96), (0.72, 0.96)), ((0.72, 0.96), (0.46, 0.72)), ((0.46, 0.72), (0.74, 0.62)),
+          ((0.74, 0.62), (0.68, 0.44)), ((0.68, 0.44), (0.18, 0.44))],
+}
+
+
+def embossed_label(name, text, char_h=0.0042, stroke_w=0.00072, relief=0.0006):
+    """Build 3D raised die-cast relief lettering in XY centred on (0, 0, 0) with +Z outward.
+
+    Each stroke is a closed trapezoidal-section prism with 18-deg casting draft walls
+    embedded 0.15 mm below z = 0 so joining onto a flat casting boss needs zero booleans.
+    """
+    char_w = char_h * 0.66
+    advance = char_w + stroke_w * 1.35
+    total_w = max(char_w, len(text) * advance - stroke_w * 1.35)
+    x_start = -0.5 * total_w
+    y_start = -0.5 * char_h
+
+    verts = []
+    faces = []
+    hw_bot = 0.5 * stroke_w * 1.18
+    hw_top = 0.5 * stroke_w * 0.76
+    z0, z1 = -0.00018, relief
+
+    for idx, ch in enumerate(text):
+        strokes = _GLYPH_STROKES.get(ch) or _GLYPH_STROKES.get(ch.upper())
+        if not strokes:
+            continue
+        gx = x_start + idx * advance
+        for (u0, v0), (u1, v1) in strokes:
+            ax, ay = gx + u0 * char_w, y_start + v0 * char_h
+            bx, by = gx + u1 * char_w, y_start + v1 * char_h
+            dx, dy = bx - ax, by - ay
+            seg_len = math.hypot(dx, dy)
+            if seg_len < 1e-7:
+                continue
+            tx, ty = dx / seg_len, dy / seg_len
+            nx, ny = -ty, tx
+            eb, et = hw_bot * 0.75, hw_top * 0.55
+
+            base = len(verts)
+            verts.extend([
+                (ax - tx * eb + nx * hw_bot, ay - ty * eb + ny * hw_bot, z0),
+                (ax - tx * eb - nx * hw_bot, ay - ty * eb - ny * hw_bot, z0),
+                (bx + tx * eb - nx * hw_bot, by + ty * eb - ny * hw_bot, z0),
+                (bx + tx * eb + nx * hw_bot, by + ty * eb + ny * hw_bot, z0),
+                (ax - tx * et + nx * hw_top, ay - ty * et + ny * hw_top, z1),
+                (ax - tx * et - nx * hw_top, ay - ty * et - ny * hw_top, z1),
+                (bx + tx * et - nx * hw_top, by + ty * et - ny * hw_top, z1),
+                (bx + tx * et + nx * hw_top, by + ty * et + ny * hw_top, z1),
+            ])
+            faces.extend([
+                (base + 0, base + 3, base + 2, base + 1),
+                (base + 4, base + 5, base + 6, base + 7),
+                (base + 0, base + 1, base + 5, base + 4),
+                (base + 1, base + 2, base + 6, base + 5),
+                (base + 2, base + 3, base + 7, base + 6),
+                (base + 3, base + 0, base + 4, base + 7),
+            ])
+    return geom.mesh_object(name, verts, faces)
+
+
+def place_planar(obj, point, normal, right_dir):
+    """Orient an XY-plane object so +Z aligns with ``normal`` and +X reads along ``right_dir``."""
+    z_ax = Vector(normal).normalized()
+    x_ax = (Vector(right_dir) - z_ax * Vector(right_dir).dot(z_ax)).normalized()
+    y_ax = z_ax.cross(x_ax).normalized()
+    rot = Matrix((
+        (x_ax.x, y_ax.x, z_ax.x, 0.0),
+        (x_ax.y, y_ax.y, z_ax.y, 0.0),
+        (x_ax.z, y_ax.z, z_ax.z, 0.0),
+        (0.0, 0.0, 0.0, 1.0),
+    ))
+    obj.data.transform(Matrix.Translation(Vector(point)) @ rot)
+    obj.data.update()
+    return obj
+
+
+def tig_weld_collar(name, tube_r, bead_r=0.0023, ripples=20):
+    """Closed manifold stacked-dime TIG/MIG weld bead fillet ring around +Z at z = 0."""
+    n_ring = ripples * 3
+    n_sec = 8
+    verts = []
+    faces = []
+    for i in range(n_ring):
+        theta = 2.0 * math.pi * i / n_ring
+        ct, st = math.cos(theta), math.sin(theta)
+        pulse = 1.0 + 0.24 * math.cos(ripples * theta)
+        z_wave = 0.16 * bead_r * math.sin(ripples * theta)
+        r_minor = bead_r * pulse
+        r_major = tube_r + 0.32 * bead_r
+        for j in range(n_sec):
+            phi = 2.0 * math.pi * j / n_sec
+            rr = r_major + r_minor * math.cos(phi)
+            zz = z_wave + 0.86 * r_minor * math.sin(phi)
+            verts.append((rr * ct, rr * st, zz))
+    for i in range(n_ring):
+        i_next = (i + 1) % n_ring
+        b0, b1 = i * n_sec, i_next * n_sec
+        for j in range(n_sec):
+            jn = (j + 1) % n_sec
+            faces.append((b0 + j, b1 + j, b1 + jn, b0 + jn))
+    return geom.mesh_object(name, verts, faces)

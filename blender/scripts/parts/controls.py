@@ -346,12 +346,21 @@ def _master_cylinder_and_lever():
           "Nissin axial front brake master cylinder & reservoir (43015)",
           casting, "black_anodised", (0, -1, 0.3), 0.05)
 
-    # 2..4. Die-cast reservoir cap + rubber diaphragm + 2x M4x12 flat countersunk screws
+    # 2..4. Die-cast reservoir cap w/ 3D embossed 'DOT 4' warning stamp + rubber diaphragm + 2x M4x12 screws
     cap_c = c + Vector((-0.004, -0.012, 0.0445))
-    cap = geom.box("fmc_res_cap", (0.055, 0.039, 0.005), center=tuple(cap_c))
-    geom.bevel(cap, 0.002, segments=2)
-    geom.apply_modifiers(cap)
-    _comp(asm, 2, "reservoir_cap_diaphragm", "Brake reservoir cap & EPDM diaphragm (43026)",
+    cap_base = geom.box("fmc_res_cap_base", (0.055, 0.039, 0.005), center=tuple(cap_c))
+    geom.bevel(cap_base, 0.002, segments=2)
+    geom.apply_modifiers(cap_base)
+    dot4_lbl = hw_lib.place_planar(
+        hw_lib.embossed_label("fmc_dot4_stamp", "DOT 4", char_h=0.0044, stroke_w=0.00068, relief=0.00055),
+        cap_c + Vector((0.0, 0.0038, 0.0025)), (0, 0, 1), (-1, 0, 0),
+    )
+    use_only = hw_lib.place_planar(
+        hw_lib.embossed_label("fmc_use_only_stamp", "USE ONLY", char_h=0.0027, stroke_w=0.00048, relief=0.00045),
+        cap_c + Vector((0.0, -0.0052, 0.0025)), (0, 0, 1), (-1, 0, 0),
+    )
+    cap = geom.join([cap_base, dot4_lbl, use_only], "fmc_res_cap")
+    _comp(asm, 2, "reservoir_cap_diaphragm", "Brake reservoir cap w/ embossed DOT 4 warning & EPDM diaphragm (43026)",
           cap, "black_anodised", (0, 0, 1), 0.09)
 
     n = 3
@@ -968,14 +977,18 @@ def _brake_pedal():
     cup = geom.cylinder("rmc_res_cup", 0.019, 0.036, segments=24, axis="Z", center=tuple(res_p))
     rcap = geom.cylinder("rmc_res_cap", 0.021, 0.009, segments=24, axis="Z",
                          center=tuple(res_p + Vector((0, 0, 0.022))))
+    rcap_dot4 = hw_lib.place_planar(
+        hw_lib.embossed_label("rmc_dot4_stamp", "DOT 4", char_h=0.0036, stroke_w=0.00058, relief=0.00050),
+        res_p + Vector((0, 0, 0.0265)), (0, 0, 1), (0, -1, 0),
+    )
     _comp(asm, n, "remote_fluid_reservoir", "Translucent rear brake fluid reservoir cup (43078)",
           cup, "coolant_tank", (-1, 0, 0.3), 0.09)
     n += 1
 
     rb = hw_lib.place(hw_lib.hex_bolt("rmc_res_bolt", 0.006, 0.014, flange=True),
                       res_p + Vector((-0.020, -0.014, 0.006)), (-1, 0, 0))
-    _comp(asm, n, "reservoir_cap_and_bolt", "Rear fluid reservoir cap & M6 stay bolt",
-          geom.join([rcap, rb], "rmc_cap_bolt"), "plastic_black_textured", (-1, 0, 0.4), 0.13)
+    _comp(asm, n, "reservoir_cap_and_bolt", "Rear fluid reservoir DOT 4 cap & M6 stay bolt",
+          geom.join([rcap, rcap_dot4, rb], "rmc_cap_bolt"), "plastic_black_textured", (-1, 0, 0.4), 0.13)
 
 
 def _gear_lever():

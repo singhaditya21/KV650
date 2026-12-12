@@ -147,11 +147,12 @@ def _tyre(end):
     _carve_tyre_tread(tyre, width, height, bead_r)
     geom.transform(tyre, location=centre)
     geom.smooth(tyre, 46)
+    mat_name = "tyre_rubber" if end == "front" else "tyre_rubber_rear"
     parts.register(
         tyre, SYSTEM, 2 if end == "front" else 9, f"{end}_tyre", f"{end.title()} tyre",
-        materials.get("tyre_rubber"), pivot=centre, explode_dir=(0, 0, 1), explode_dist=0.42,
+        materials.get(mat_name), pivot=centre, explode_dir=(0, 0, 1), explode_dist=0.42,
         spec=size, outer_diameter_mm=round(outer_r * 2000, 1),
-        note="3D sculpted staggered sport-touring chevron water-evacuation tread grooves + micro-normal finish",
+        note="3D sculpted staggered sport-touring chevron tread + vulcanized 100x sidewall spec band",
     )
 
 

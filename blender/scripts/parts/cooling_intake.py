@@ -274,52 +274,58 @@ def _hose_clamp(name, p, axis, r_hose=0.0155):
 
 
 def _hoses():
-    """Fiche E3037: thermostat housing & wax valve, upper & lower radiator hoses + 4 worm-drive clamps,
-    water pump cover + M6 flange bolts + coolant drain bolt, and translucent coolant reserve tank."""
+    """Fiche E3037: right-side water pump housing & cover + M6 flange bolts + coolant drain bolt,
+    thermostat housing & wax valve, upper radiator hose, lower radiator-to-pump feed hose,
+    right-side pump-to-cylinder-block delivery hose, 6 worm-drive clamps, and coolant reserve tank."""
     top_right = _rad_point(-(RAD_W / 2 + TANK_W / 2), RAD_T / 2 + 0.010, RAD_H / 2 - 0.020)
     thermostat = _cyl_point(0.285, 0.055, -0.020)
-    bottom_left = _rad_point(RAD_W / 2 + TANK_W / 2, RAD_T / 2 + 0.010, -RAD_H / 2 + 0.020)
-    water_pump = Vector((0.118, -0.200, 0.380))
+    bottom_right = _rad_point(-(RAD_W / 2 + TANK_W / 2), RAD_T / 2 + 0.010, -RAD_H / 2 + 0.022)
+    # KLE650 water pump sits on the right crankcase face (-X), immediately ahead of the crank dome.
+    water_pump = Vector((-0.114, -0.172, 0.376))
 
     asm = parts.register_assembly(
         SYSTEM, 15, "coolant_hoses",
-        "Water pump cover, thermostat, coolant hoses & reserve tank (E3037)",
-        pivot=tuple(water_pump), explode_dir=(0.5, -1, 0), explode_dist=0.20,
+        "Right-side water pump, thermostat, coolant hoses & reserve tank (E3037)",
+        pivot=tuple(water_pump), explode_dir=(-0.6, -0.8, 0), explode_dist=0.20,
     )
 
-    # 1..4. Water pump volute cover, O-ring gasket, 3x M6x28 flange bolts & M6 drain bolt + copper washer
-    wp_dome = geom.cylinder("wp_cover_dome", 0.038, 0.024, segments=32, axis="X",
-                            center=tuple(water_pump + Vector((0.012, 0, 0))))
-    wp_inlet = geom.cylinder_between("wp_inlet_spigot", water_pump + Vector((0.018, 0, 0)),
-                                     water_pump + Vector((0.024, -0.036, 0.026)), 0.013, segments=18)
-    wp_cov = geom.join([wp_dome, wp_inlet], "water_pump_cover")
-    _comp(asm, 1, "water_pump_cover", "Die-cast water pump volute cover (16142)",
-          wp_cov, "engine_black", pivot=tuple(water_pump + Vector((0.014, 0, 0))),
-          explode_dir=(1, 0, 0), explode_dist=0.06)
+    # 1..4. Water pump volute cover (16142), O-ring gasket, 3x M6x28 flange bolts & M6 drain bolt + copper washer
+    wp_dome = geom.cylinder("wp_cover_dome", 0.036, 0.022, segments=32, axis="X",
+                            center=tuple(water_pump + Vector((-0.011, 0, 0))))
+    wp_inlet_tip = water_pump + Vector((-0.014, -0.038, 0.012))
+    wp_outlet_tip = water_pump + Vector((-0.013, -0.008, 0.046))
+    wp_inlet = geom.cylinder_between("wp_inlet_spigot", water_pump + Vector((-0.012, -0.006, 0.002)),
+                                     wp_inlet_tip, 0.0125, segments=18)
+    wp_outlet = geom.cylinder_between("wp_outlet_spigot", water_pump + Vector((-0.012, 0.002, 0.016)),
+                                      wp_outlet_tip, 0.0120, segments=18)
+    wp_cov = geom.join([wp_dome, wp_inlet, wp_outlet], "water_pump_cover")
+    _comp(asm, 1, "water_pump_cover", "Die-cast right-side water pump volute cover (16142)",
+          wp_cov, "engine_black", pivot=tuple(water_pump + Vector((-0.012, 0, 0))),
+          explode_dir=(-1, 0, 0), explode_dist=0.06)
 
-    wp_or = hardware.place(hardware.o_ring("wp_oring", 0.068, 0.0025), water_pump, (1, 0, 0))
+    wp_or = hardware.place(hardware.o_ring("wp_oring", 0.064, 0.0025), water_pump, (-1, 0, 0))
     _comp(asm, 2, "water_pump_o_ring", "Water pump cover O-ring gasket (92055)",
-          wp_or, "rubber", pivot=tuple(water_pump), explode_dir=(1, 0, 0), explode_dist=0.03)
+          wp_or, "rubber", pivot=tuple(water_pump), explode_dir=(-1, 0, 0), explode_dist=0.03)
 
     n = 3
-    for i, ang_d in enumerate((35.0, 155.0, 275.0), start=1):
+    for i, ang_d in enumerate((40.0, 158.0, 272.0), start=1):
         ar = math.radians(ang_d)
-        bp = water_pump + Vector((0.024, 0.036 * math.cos(ar), 0.036 * math.sin(ar)))
-        wb = hardware.place(hardware.hex_bolt(f"wp_bolt_{i}", 0.006, 0.028, flange=True), bp, (1, 0, 0))
+        bp = water_pump + Vector((-0.022, 0.034 * math.cos(ar), 0.034 * math.sin(ar)))
+        wb = hardware.place(hardware.hex_bolt(f"wp_bolt_{i}", 0.006, 0.028, flange=True), bp, (-1, 0, 0))
         _comp(asm, n, f"water_pump_bolt_{i}", f"Water pump cover flange bolt M6x28 #{i} (92154)",
-              wb, "zinc_steel", pivot=tuple(bp), explode_dir=(1, 0, 0), explode_dist=0.10, torque_nm=10)
+              wb, "zinc_steel", pivot=tuple(bp), explode_dir=(-1, 0, 0), explode_dist=0.10, torque_nm=10)
         n += 1
 
-    dp = water_pump + Vector((0.024, 0.012, -0.034))
-    dw = hardware.place(hardware.washer("wp_drain_washer", 0.0062, 0.012, 0.0015), dp, (1, 0, 0))
+    dp = water_pump + Vector((-0.022, -0.010, -0.032))
+    dw = hardware.place(hardware.washer("wp_drain_washer", 0.0062, 0.012, 0.0015), dp, (-1, 0, 0))
     _comp(asm, n, "coolant_drain_gasket", "Coolant drain copper sealing washer 6.2x12 (11061)",
-          dw, "copper_washer", pivot=tuple(dp), explode_dir=(1, 0, 0), explode_dist=0.09)
+          dw, "copper_washer", pivot=tuple(dp), explode_dir=(-1, 0, 0), explode_dist=0.09)
     n += 1
 
     db = hardware.place(hardware.hex_bolt("wp_drain_bolt", 0.006, 0.012, flange=True),
-                        dp + Vector((0.0016, 0, 0)), (1, 0, 0))
+                        dp + Vector((-0.0016, 0, 0)), (-1, 0, 0))
     _comp(asm, n, "coolant_drain_bolt", "Water pump coolant drain bolt M6x12 (92153)",
-          db, "zinc_steel", pivot=tuple(dp), explode_dir=(1, 0, 0), explode_dist=0.12, torque_nm=9)
+          db, "zinc_steel", pivot=tuple(dp), explode_dir=(-1, 0, 0), explode_dist=0.12, torque_nm=9)
     n += 1
 
     # Thermostat housing cap (16160), wax pellet thermostat (49054), O-ring (92055) & 2x M6x20 bolts (92154)
@@ -353,31 +359,41 @@ def _hoses():
               tb, "zinc_steel", pivot=tuple(bp), explode_dir=(0, -1, 0.3), explode_dist=0.10, torque_nm=10)
         n += 1
 
-    # Moulded upper (39062B) & lower (39062A) EPDM radiator hoses + 4 worm-drive hose clamps (92171/92173)
+    # Moulded upper (39062B), lower radiator-to-pump (39062A) & right pump-to-cylinder (39062C) EPDM hoses + 6 clamps
     up_pts = [tuple(top_right), tuple(top_right + Vector((0.02, 0.04, 0.02))),
               tuple(thermostat + Vector((0, -0.03, 0.01))), tuple(thermostat)]
-    upper = geom.tube("hose_upper_39062b", up_pts, 0.014, segments=16)
+    upper = geom.tube("hose_upper_39062b", up_pts, 0.0135, segments=16)
     _comp(asm, n, "upper_radiator_hose", "Moulded upper EPDM radiator hose (39062B)",
           upper, "rubber", pivot=up_pts[1], explode_dir=(-0.5, -1, 0.3), explode_dist=0.08)
     n += 1
 
-    lo_pts = [tuple(bottom_left), tuple(bottom_left + Vector((0.01, 0.04, -0.03))),
-              (0.130, -0.270, 0.430), tuple(water_pump + Vector((0.020, -0.020, 0.014)))]
-    lower = geom.tube("hose_lower_39062a", lo_pts, 0.014, segments=16)
-    _comp(asm, n, "lower_radiator_hose", "Moulded lower EPDM radiator hose (39062A)",
-          lower, "rubber", pivot=lo_pts[2], explode_dir=(0.6, -1, -0.2), explode_dist=0.08)
+    lo_pts = [tuple(bottom_right), tuple(bottom_right + Vector((0.010, 0.042, -0.036))),
+              (-0.140, -0.244, 0.440), tuple(wp_inlet_tip)]
+    lower = geom.tube("hose_lower_39062a", lo_pts, 0.0130, segments=16)
+    _comp(asm, n, "lower_radiator_hose", "Moulded right radiator-to-water-pump feed hose (39062A)",
+          lower, "rubber", pivot=lo_pts[2], explode_dir=(-0.6, -1, -0.2), explode_dist=0.08)
+    n += 1
+
+    cyl_wj_in = _cyl_point(0.106, 0.064, -0.126)
+    deliv_pts = [tuple(wp_outlet_tip), (-0.130, -0.184, 0.462),
+                 tuple(cyl_wj_in + Vector((-0.006, -0.012, -0.020))), tuple(cyl_wj_in)]
+    delivery = geom.tube("hose_pump_cyl_39062c", deliv_pts, 0.0122, segments=16)
+    _comp(asm, n, "cylinder_delivery_hose", "Right water-pump-to-cylinder-jacket EPDM hose (39062C)",
+          delivery, "rubber", pivot=deliv_pts[1], explode_dir=(-0.8, -0.5, 0.1), explode_dist=0.09)
     n += 1
 
     clamp_defs = [
-        ("upper_rad_clamp", "Upper hose radiator worm clamp (92171)", up_pts[0], Vector(up_pts[1]) - Vector(up_pts[0])),
-        ("upper_eng_clamp", "Upper hose thermostat worm clamp (92173)", up_pts[3], Vector(up_pts[3]) - Vector(up_pts[2])),
-        ("lower_rad_clamp", "Lower hose radiator worm clamp (92171)", lo_pts[0], Vector(lo_pts[1]) - Vector(lo_pts[0])),
-        ("lower_wp_clamp", "Lower hose water-pump worm clamp (92173)", lo_pts[3], Vector(lo_pts[3]) - Vector(lo_pts[2])),
+        ("upper_rad_clamp", "Upper hose radiator worm clamp (92171)", up_pts[0], Vector(up_pts[1]) - Vector(up_pts[0]), 0.0140),
+        ("upper_eng_clamp", "Upper hose thermostat worm clamp (92173)", up_pts[3], Vector(up_pts[3]) - Vector(up_pts[2]), 0.0140),
+        ("lower_rad_clamp", "Lower hose radiator worm clamp (92171)", lo_pts[0], Vector(lo_pts[1]) - Vector(lo_pts[0]), 0.0135),
+        ("lower_wp_clamp", "Lower hose water-pump worm clamp (92173)", lo_pts[3], Vector(lo_pts[3]) - Vector(lo_pts[2]), 0.0135),
+        ("deliv_wp_clamp", "Pump outlet delivery hose worm clamp (92171B)", deliv_pts[0], Vector(deliv_pts[1]) - Vector(deliv_pts[0]), 0.0128),
+        ("deliv_cyl_clamp", "Cylinder water-jacket inlet worm clamp (92171B)", deliv_pts[3], Vector(deliv_pts[3]) - Vector(deliv_pts[2]), 0.0128),
     ]
-    for c_slug, c_title, cp, c_ax in clamp_defs:
-        cl = _hose_clamp(c_slug, cp, c_ax, r_hose=0.0145)
+    for c_slug, c_title, cp, c_ax, r_cl in clamp_defs:
+        cl = _hose_clamp(c_slug, cp, c_ax, r_hose=r_cl)
         _comp(asm, n, c_slug, c_title, cl, "zinc_steel", pivot=tuple(cp),
-              explode_dir=(0, -1, 0.2), explode_dist=0.11)
+              explode_dir=(-0.6, -1, 0.2), explode_dist=0.11)
         n += 1
 
     # Coolant expansion / reserve tank (43078) behind right side fairing + snap cap (11065) + 2x M6 bolts (92002)

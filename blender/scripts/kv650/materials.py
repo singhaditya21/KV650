@@ -182,6 +182,7 @@ _LIBRARY = {
     "zinc_steel": dict(color=srgb("#9ea2a6"), metallic=1.0, roughness=0.4),
     "satin_black_frame": dict(color=srgb("#121212"), roughness=0.45, coat=0.4, coat_roughness=0.25),
     "tyre_rubber": dict(color=srgb("#161616"), roughness=0.88, specular=0.3),
+    "tyre_rubber_rear": dict(color=srgb("#161616"), roughness=0.88, specular=0.3),
     "rubber": dict(color=srgb("#1a1a1a"), roughness=0.75, specular=0.35),
     "plastic_black_textured": dict(color=srgb("#141414"), roughness=0.68),
     "plastic_black_gloss": dict(color=srgb("#0c0c0c"), roughness=0.12, coat=0.6, coat_roughness=0.05),

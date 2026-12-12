@@ -115,12 +115,22 @@ export class SectionStencilPass extends Pass {
     }
 
     const prevOverride = viewer.scene.overrideMaterial;
+    const prevBg = viewer.scene.background;
+    const prevShadowAuto = renderer.shadowMap.autoUpdate;
+    // Prevent WebGLBackground (forceClear=true when scene.background.isColor) from wiping
+    // RenderPass color/depth or backMat's stencil counts, and skip redundant shadow-map rebuilds.
+    viewer.scene.background = null;
+    renderer.shadowMap.autoUpdate = false;
+
     viewer.scene.overrideMaterial = this.backMat;
     renderer.render(viewer.scene, viewer.camera);
 
     viewer.scene.overrideMaterial = this.frontMat;
     renderer.render(viewer.scene, viewer.camera);
+
     viewer.scene.overrideMaterial = prevOverride;
+    viewer.scene.background = prevBg;
+    renderer.shadowMap.autoUpdate = prevShadowAuto;
 
     for (const obj of hidden) obj.visible = true;
 

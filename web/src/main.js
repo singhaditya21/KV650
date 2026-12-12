@@ -33,9 +33,16 @@ const HIDDEN = new Set([
 const MODEL_URL = `./models/kv650.glb?v=${import.meta.env.DEV ? Date.now() : __MODEL_VERSION__}`;
 
 const viewer = new Viewer(document.getElementById('viewport'), SERVICE);
-if (import.meta.env.DEV) window.kv650 = viewer;
+window.kv650 = viewer;
 
+const sidebar = document.getElementById('sidebar');
+const drawerBackdrop = document.getElementById('drawer-backdrop');
+const mobileBomBtn = document.getElementById('mobile-bom-btn');
+const sidebarCloseBtn = document.getElementById('sidebar-close');
+const dynoDetails = document.getElementById('dyno');
 const status = document.getElementById('status');
+const statusBar = document.getElementById('status-bar');
+const statusText = document.getElementById('status-text');
 const statsEl = document.getElementById('bom-stats');
 const list = document.getElementById('parts');
 const card = document.getElementById('card');
@@ -69,8 +76,40 @@ const procDetail = document.getElementById('proc-detail');
 const procTool = document.getElementById('proc-tool');
 const procPrevBtn = document.getElementById('proc-prev');
 const procNextBtn = document.getElementById('proc-next');
+const caeLegend = document.getElementById('cae-legend');
+const caeTitle = document.getElementById('cae-title');
+const caePeak = document.getElementById('cae-peak');
+const caeBar = document.getElementById('cae-bar');
+const caeTicks = document.getElementById('cae-ticks');
+const caeHotspot = document.getElementById('cae-hotspot');
+const shareBtn = document.getElementById('share-view');
 
-// 1-Click Engineering Blueprint PNG & Hierarchical BOM CSV Exporters
+// Responsive mobile/tablet initialization: collapse dyno to compact header & wire slide-over BOM drawer.
+const isMobileViewport = () => window.matchMedia?.('(max-width: 960px)').matches;
+if (isMobileViewport() && dynoDetails) dynoDetails.open = false;
+
+function setDrawerOpen(open) {
+  sidebar.classList.toggle('drawer-open', open);
+  drawerBackdrop.hidden = !open;
+  mobileBomBtn?.setAttribute('aria-expanded', String(open));
+}
+mobileBomBtn?.addEventListener('click', () => setDrawerOpen(!sidebar.classList.contains('drawer-open')));
+sidebarCloseBtn?.addEventListener('click', () => setDrawerOpen(false));
+drawerBackdrop?.addEventListener('click', () => setDrawerOpen(false));
+
+// 1-Click Share Permalink, Engineering Blueprint PNG & Hierarchical BOM CSV Exporters
+shareBtn.addEventListener('click', async () => {
+  syncHash(true);
+  const url = window.location.href;
+  try {
+    await navigator.clipboard.writeText(url);
+    shareBtn.textContent = 'Copied ✓';
+  } catch {
+    window.prompt('Copy KV650 engineering deep-link:', url);
+    shareBtn.textContent = 'Link ready';
+  }
+  setTimeout(() => { shareBtn.textContent = 'Share'; }, 1800);
+});
 document.getElementById('export-blueprint').addEventListener('click', () => exportBlueprintSheet(viewer, SERVICE));
 document.getElementById('export-csv').addEventListener('click', () => exportBomCsv(viewer, SERVICE));
 
@@ -259,9 +298,22 @@ cutawayInput.addEventListener('change', (e) => {
   viewer.setCutaway(e.target.checked);
   syncHash();
 });
+function syncCaeLegendUi(mode) {
+  const isThermal = mode === 'cae_thermal';
+  const isStress = mode === 'cae_stress';
+  caeLegend.hidden = !isThermal && !isStress;
+  if (!isThermal && !isStress) return;
+  caeTitle.textContent = isThermal ? 'CAE Thermal Field (°C)' : 'CAE von Mises Stress (MPa)';
+  caeBar.className = `cae-bar ${isThermal ? 'thermal' : 'stress'}`;
+  caeTicks.innerHTML = isThermal
+    ? '<span>30</span><span>220</span><span>430</span><span>620</span><span>780 °C</span>'
+    : '<span>0</span><span>90</span><span>180</span><span>270</span><span>360 MPa</span>';
+}
+
 document.getElementById('ao').addEventListener('change', (e) => viewer.setAO(e.target.checked));
 modeSelect.addEventListener('change', (e) => {
   viewer.setMode(e.target.value);
+  syncCaeLegendUi(e.target.value);
   syncHash();
 });
 bodyworkSelect.addEventListener('change', (e) => {
@@ -389,7 +441,7 @@ const scaleBar = document.getElementById('scale-bar');
 const scaleLabel = document.getElementById('scale-label');
 const RUN_LABELS = { off: 'Start engine', cranking: 'Starting…', running: 'Stop engine', stopping: 'Start engine' };
 
-viewer.onTick = (r, zm) => {
+viewer.onTick = (r, zm, cae) => {
   audio.update(viewer.rig.engine, r.kmh, viewer.rig.cooling.fanSpeed);
   runBtn.textContent = RUN_LABELS[r.mode];
   const rpmRound = Math.round(r.rpm / 10) * 10;
@@ -402,6 +454,11 @@ viewer.onTick = (r, zm) => {
   tempOut.classList.toggle('hot', r.coolant >= 110);
   fanOut.hidden = !r.fanOn;
   dynoMini.textContent = `${rpmRound} rpm · ${gearText} · ${kmhRound} km/h`;
+
+  if (cae && cae.mode !== 'off' && !caeLegend.hidden) {
+    caePeak.textContent = `Peak ${cae.peakVal} ${cae.unit}`;
+    caeHotspot.textContent = cae.hotspot;
+  }
 
   if (zm) {
     zoomOut.textContent = `${zm.zoom >= 10 ? zm.zoom.toFixed(0) : zm.zoom.toFixed(1)}×`;
@@ -515,7 +572,10 @@ function partButton(code, title, depth, isAsm = false, childCount = 0) {
   if (tags.isFastener) b.dataset.fastener = '1';
   if (tags.isSeal) b.dataset.seal = '1';
   b.innerHTML = `<span class="ptitle">${escapeHtml(title)}</span>${childCount ? `<span class="count">${childCount}</span>` : ''}`;
-  b.addEventListener('click', () => viewer.select(code, { frame: true }));
+  b.addEventListener('click', () => {
+    viewer.select(code, { frame: true });
+    if (isMobileViewport()) setDrawerOpen(false);
+  });
   return b;
 }
 
@@ -645,7 +705,7 @@ expandAllBtn.addEventListener('click', () => {
   for (const group of list.querySelectorAll('.asm-group')) setAssemblyExpanded(group, allExpanded);
 });
 
-function syncHash() {
+function syncHash(includeCamera = false) {
   const q = new URLSearchParams();
   if (viewer.selected) q.set('part', viewer.selected);
   if ((viewer.explodeT || 0) > 0.005) q.set('exp', Number(viewer.explodeT).toFixed(2));
@@ -658,6 +718,16 @@ function syncHash() {
   if (sectionAxisSelect.value !== 'off') {
     q.set('sec', `${sectionAxisSelect.value}:${Number(sectionPosInput.value).toFixed(3)}:${viewer.cad.sectionFlip ? 1 : 0}`);
   }
+  if (procedures.activeId) {
+    q.set('proc', `${procedures.activeId}:${procedures.stepIndex}`);
+  }
+  if (includeCamera) {
+    const cp = viewer.camera.position;
+    const ct = viewer.controls.target;
+    const camVals = [cp.x, cp.y, cp.z, ct.x, ct.y, ct.z].map((v) => v.toFixed(3));
+    if (viewer.isOrtho) camVals.push(viewer.orthoCamera.zoom.toFixed(2));
+    q.set('cam', camVals.join(','));
+  }
   const s = q.toString();
   history.replaceState(null, '', s ? `#${s}` : location.pathname + location.search);
 }
@@ -668,6 +738,7 @@ function restoreHash() {
   if (q.get('mode')) {
     modeSelect.value = q.get('mode');
     viewer.setMode(modeSelect.value);
+    syncCaeLegendUi(modeSelect.value);
   }
   if (q.get('bw')) {
     bodyworkSelect.value = q.get('bw');
@@ -701,10 +772,32 @@ function restoreHash() {
     explodeInput.value = String(t);
     viewer.setExplode(t);
   }
-  if (q.get('part') && viewer.parts.has(q.get('part'))) {
-    viewer.select(q.get('part'), { frame: true });
+  if (q.get('proc')) {
+    const [pid, stepStr] = q.get('proc').split(':');
+    if (pid) {
+      procedureSelect.value = pid;
+      procedures.start(pid);
+      const targetStep = Number(stepStr) || 0;
+      while (procedures.activeId === pid && procedures.stepIndex < targetStep) procedures.next();
+    }
   }
-  if (q.get('zoom')) {
+  const hasExplicitCam = Boolean(q.get('cam'));
+  if (q.get('part') && viewer.parts.has(q.get('part'))) {
+    viewer.select(q.get('part'), { frame: !hasExplicitCam && !q.get('proc') });
+  }
+  if (hasExplicitCam) {
+    const nums = q.get('cam').split(',').map(Number);
+    if (nums.length >= 6 && nums.every((n) => Number.isFinite(n))) {
+      viewer.camera.position.set(nums[0], nums[1], nums[2]);
+      viewer.controls.target.set(nums[3], nums[4], nums[5]);
+      if (viewer.isOrtho && nums[6] > 0) {
+        viewer.orthoCamera.zoom = nums[6];
+        viewer.orthoCamera.updateProjectionMatrix();
+      }
+      viewer.controls.update();
+      viewer.markDirty(30);
+    }
+  } else if (q.get('zoom')) {
     const z = Number(q.get('zoom'));
     if (z > 0) setTimeout(() => viewer.zoomTo(z), 50);
   }
@@ -724,15 +817,32 @@ viewer.on('select', (extras) => {
   syncHash();
 });
 
+viewer.onContextLost = (lost) => {
+  if (lost) {
+    status.hidden = false;
+    statusText.textContent = 'WebGL context paused by browser/GPU — restoring automatically…';
+  } else {
+    status.hidden = true;
+  }
+};
+
 try {
-  const parts = await viewer.load(MODEL_URL, (p) => {
-    status.textContent = p ? `Loading model… ${Math.round(p * 100)}%` : 'Loading model…';
+  const parts = await viewer.load(MODEL_URL, (prog) => {
+    const mb = ((prog.loaded || 0) / (1024 * 1024)).toFixed(1);
+    const totalMb = ((prog.expected || 13_750_000) / (1024 * 1024)).toFixed(1);
+    const pct = Math.max(4, Math.round((prog.fraction || 0) * 100));
+    if (statusBar) statusBar.style.width = `${pct}%`;
+    if (statusText) {
+      statusText.textContent = prog.loaded
+        ? `${mb} / ${totalMb} MB (${pct}%) · Meshopt + Int16 glTF`
+        : 'Connecting to 1,242-part glTF binary…';
+    }
   });
   buildList(parts);
   restoreHash();
-  status.textContent = '';
   status.hidden = true;
 } catch (err) {
-  status.textContent = `Could not load ${MODEL_URL}: ${err.message}`;
+  if (statusText) statusText.textContent = `Could not load ${MODEL_URL}: ${err.message}`;
+  else status.textContent = `Could not load ${MODEL_URL}: ${err.message}`;
   console.error(err);
 }

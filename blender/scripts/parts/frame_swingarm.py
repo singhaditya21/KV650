@@ -175,6 +175,30 @@ def _frame():
     for y, z, half in ((0.62, 0.775, 0.090), (0.98, 0.843, 0.072)):
         pieces.append(geom.tube(f"cross_rear_{y}", [(-half, y, z), (half, y, z)],
                                 SMALL_PIPE_R, segments=14, smooth=False))
+    # 100x stacked-dime TIG/MIG weld bead fillets at primary diamond-frame head-pipe, spar & boss joints.
+    head_up_c = Vector(refs.steering_point(0.915)) + Vector((0, 0.012, 0))
+    head_lo_c = Vector(refs.steering_point(0.830)) + Vector((0, 0.010, 0))
+    for s in (-1, 1):
+        weld_specs = [
+            (f"weld_head_up_{s}", head_up_c + Vector((s * 0.022, -0.008, -0.002)),
+             Vector((s * 0.068, -0.075, -0.040)), PIPE_R, 0.0024),
+            (f"weld_head_lo_{s}", head_lo_c + Vector((s * 0.020, -0.006, -0.002)),
+             Vector((s * 0.060, -0.055, -0.030)), PIPE_R * 0.80, 0.0021),
+            (f"weld_down_spar_{s}", Vector((s * 0.114, -0.154, 0.782)),
+             Vector((-s * 0.006, -0.014, -0.032)), PIPE_R * 0.90, 0.0022),
+            (f"weld_cross_head_{s}", Vector((s * 0.068, -0.300, 0.800)),
+             Vector((s, 0.0, 0.0)), 0.014, 0.0020),
+            (f"weld_cross_up_{s}", Vector((s * 0.124, 0.085, 0.700)),
+             Vector((s, 0.0, 0.0)), 0.020, 0.0024),
+            (f"weld_piv_spar_{s}", Vector((s * 0.131, 0.120, 0.655)),
+             Vector((s * 0.02, 0.07, -0.075)), PIPE_R, 0.0025),
+            (f"weld_front_boss_{s}", Vector((s * fx, fy + 0.004, fz + 0.016)),
+             Vector((-s * 0.010, 0.152, 0.236)), PIPE_R * 0.90, 0.0022),
+            (f"weld_subframe_{s}", Vector((s * 0.129, 0.106, 0.653)),
+             Vector((-s * 0.015, 0.120, 0.055)), SMALL_PIPE_R, 0.0020),
+        ]
+        for w_name, w_pos, w_dir, w_tr, w_br in weld_specs:
+            pieces.append(hw_lib.place(hw_lib.tig_weld_collar(w_name, w_tr, bead_r=w_br, ripples=20), w_pos, w_dir))
     for p in pieces:
         geom.material(p, black)
     frame_weld = geom.join(pieces, "main_frame_welded")
